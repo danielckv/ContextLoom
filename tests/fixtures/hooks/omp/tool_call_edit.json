@@ -1,0 +1,12 @@
+{
+  "event": {
+    "type": "tool_call",
+    "toolName": "edit",
+    "toolCallId": "call_edit_1",
+    "input": {
+      "input": "@@:open sample.txt\n@@:find\nhello\n@@:rep\nworld\n"
+    }
+  },
+  "sessionId": "00000000-0000-4000-8000-000000000010",
+  "cwd": "/workspace/project"
+}

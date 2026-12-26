@@ -1,0 +1,25 @@
+{
+  "artifactDirectoryPath": "/tmp/agy-brain/00000000-0000-4000-8000-000000000020",
+  "conversationId": "00000000-0000-4000-8000-000000000020",
+  "cwd": "/workspace/project",
+  "hookEventName": "PreToolUse",
+  "lastUserInput": "Execute probe steps",
+  "modelName": "gemini-4-hydrogen-low",
+  "rootConversationId": "00000000-0000-4000-8000-000000000020",
+  "stepIdx": 8,
+  "toolCall": {
+    "args": {
+      "Arguments": {
+        "order_id": 42
+      },
+      "ServerName": "payments",
+      "ToolName": "refund"
+    },
+    "id": "call_00000000000000000006",
+    "name": "call_mcp_tool"
+  },
+  "transcriptPath": "/tmp/agy-brain/00000000-0000-4000-8000-000000000020/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/workspace/project"
+  ]
+}

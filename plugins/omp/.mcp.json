@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ds": {
+      "command": "dropstitch",
+      "args": ["mcp"]
+    }
+  }
+}

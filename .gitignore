@@ -1,0 +1,68 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Environments and secrets
+.venv/
+venv/
+ENV/
+env/
+.env
+.env.*
+!.env.example
+
+# Test, lint, and coverage caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# Editors and OS
+.DS_Store
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Rust and DuckDB
+/target/
+/.dropstitch/
+*.duckdb*
+
+# Local agent and session files
+/.agents/
+/.claude/
+/.gemini/
+/.omp/
+/.doc-sync.yml
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/PLAN.md
+/BUILD.md
+/BUIILD.md

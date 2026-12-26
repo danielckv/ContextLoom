@@ -1,0 +1,41 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/tmp/claude-projects/project/00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/workspace/project",
+  "prompt_id": "00000000-0000-4000-8000-000000000002",
+  "permission_mode": "bypassPermissions",
+  "model": "claude-haiku-4-5",
+  "context_window": {
+    "context_window_size": 200000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "/workspace/project/sample.txt",
+    "old_string": "hello",
+    "new_string": "world",
+    "replace_all": false
+  },
+  "tool_response": {
+    "filePath": "/workspace/project/sample.txt",
+    "oldString": "hello",
+    "newString": "world",
+    "originalFile": "hello\n",
+    "structuredPatch": [
+      {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+          "-hello",
+          "+world"
+        ]
+      }
+    ],
+    "userModified": false,
+    "replaceAll": false
+  },
+  "tool_use_id": "toolu_0000000000000000000002",
+  "duration_ms": 2
+}

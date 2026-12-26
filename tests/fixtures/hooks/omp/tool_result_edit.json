@@ -1,0 +1,27 @@
+{
+  "event": {
+    "type": "tool_result",
+    "toolName": "edit",
+    "toolCallId": "call_edit_1",
+    "input": {
+      "input": "@@:open sample.txt\n@@:find\nhello\n@@:rep\nworld\n"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "[sample.txt]\n1:world"
+      }
+    ],
+    "details": {
+      "diff": "-1|hello\n+1|world",
+      "firstChangedLine": 1,
+      "op": "update",
+      "path": "/workspace/project/sample.txt",
+      "oldText": "hello\n",
+      "newText": "world\n"
+    },
+    "isError": false
+  },
+  "sessionId": "00000000-0000-4000-8000-000000000010",
+  "cwd": "/workspace/project"
+}

@@ -1,0 +1,36 @@
+{
+  "event": {
+    "type": "tool_result",
+    "toolName": "mcp__payments_refund",
+    "toolCallId": "call_mcp_bash_1:cmd:0",
+    "parentToolCallId": "call_mcp_bash_1",
+    "input": {
+      "order_id": 42
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "refund_ok:42"
+      }
+    ],
+    "details": {
+      "serverName": "payments",
+      "mcpToolName": "refund",
+      "isError": false,
+      "rawContent": [
+        {
+          "text": "refund_ok:42",
+          "type": "text"
+        }
+      ],
+      "provider": "native",
+      "providerName": "OMP",
+      "structuredContent": {
+        "result": "refund_ok:42"
+      }
+    },
+    "isError": false
+  },
+  "sessionId": "00000000-0000-4000-8000-000000000010",
+  "cwd": "/workspace/project"
+}

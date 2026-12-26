@@ -1,0 +1,38 @@
+{
+  "event": {
+    "type": "tool_result",
+    "toolName": "read",
+    "toolCallId": "call_read_1",
+    "input": {
+      "path": "sample.txt"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "hello"
+      }
+    ],
+    "details": {
+      "totalLines": 1,
+      "rowPrefixes": false,
+      "displayContent": {
+        "text": "hello",
+        "startLine": 1,
+        "lineNumbers": [
+          1
+        ]
+      },
+      "fileSize": 6,
+      "meta": {
+        "source": {
+          "type": "path",
+          "value": "/workspace/project/sample.txt"
+        },
+        "pagedSource": true
+      }
+    },
+    "isError": false
+  },
+  "sessionId": "00000000-0000-4000-8000-000000000010",
+  "cwd": "/workspace/project"
+}

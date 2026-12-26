@@ -1,0 +1,25 @@
+{
+  "artifactDirectoryPath": "/tmp/agy-brain/00000000-0000-4000-8000-000000000020",
+  "conversationId": "00000000-0000-4000-8000-000000000020",
+  "cwd": "/workspace/project",
+  "error": "",
+  "hookEventName": "PostToolUse",
+  "lastUserInput": "Execute probe steps",
+  "modelName": "gemini-4-hydrogen-low",
+  "result": "Made 1 replacement in /workspace/project/sample.txt starting at line 1 (+1/-1 lines).",
+  "rootConversationId": "00000000-0000-4000-8000-000000000020",
+  "stepIdx": 10,
+  "toolCall": {
+    "args": {
+      "Path": "/workspace/project/sample.txt",
+      "Replacement": "world",
+      "Target": "hello"
+    },
+    "id": "call_00000000000000000004",
+    "name": "edit_file"
+  },
+  "transcriptPath": "/tmp/agy-brain/00000000-0000-4000-8000-000000000020/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/workspace/project"
+  ]
+}

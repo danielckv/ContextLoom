@@ -1,0 +1,24 @@
+{
+  "artifactDirectoryPath": "/tmp/agy-brain/00000000-0000-4000-8000-000000000020",
+  "conversationId": "00000000-0000-4000-8000-000000000020",
+  "cwd": "/workspace/project",
+  "error": "",
+  "hookEventName": "PostToolUse",
+  "lastUserInput": "Execute probe steps",
+  "modelName": "gemini-4-hydrogen-low",
+  "result": "Created file.",
+  "rootConversationId": "00000000-0000-4000-8000-000000000020",
+  "stepIdx": 5,
+  "toolCall": {
+    "args": {
+      "Content": "alpha\n",
+      "Path": "/workspace/project/created.txt"
+    },
+    "id": "call_00000000000000000003",
+    "name": "write_file"
+  },
+  "transcriptPath": "/tmp/agy-brain/00000000-0000-4000-8000-000000000020/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/workspace/project"
+  ]
+}

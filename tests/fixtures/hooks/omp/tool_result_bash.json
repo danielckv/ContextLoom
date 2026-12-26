@@ -1,0 +1,164 @@
+{
+  "event": {
+    "type": "tool_result",
+    "toolName": "bash",
+    "toolCallId": "call_bash_1",
+    "input": {
+      "command": "echo ok"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "ok\n"
+      }
+    ],
+    "details": {
+      "wallTimeNoticeEmitted": false,
+      "timeoutSeconds": 300,
+      "wallTimeMs": 20.134000000000015,
+      "trace": {
+        "v": 1,
+        "seq": 7,
+        "status": 0,
+        "rootVpid": 1073741824,
+        "t_ns": 60875,
+        "script": "echo ok",
+        "units": [
+          {
+            "at": 0,
+            "line": 1,
+            "bytes": 7,
+            "nodes": [
+              {
+                "k": "and_or",
+                "lo": 0,
+                "hi": 7,
+                "state": "ok"
+              },
+              {
+                "k": "pipeline",
+                "lo": 0,
+                "hi": 7,
+                "p": 0,
+                "state": "ok"
+              },
+              {
+                "k": "simple",
+                "lo": 0,
+                "hi": 7,
+                "p": 1,
+                "state": "ok",
+                "runs": 1,
+                "st": 0,
+                "ns": 29708,
+                "at": 27708,
+                "res": "intrinsic",
+                "end_ns": 57416,
+                "end_seq": 6
+              },
+              {
+                "k": "word",
+                "lo": 0,
+                "hi": 4,
+                "p": 2,
+                "state": "skipped"
+              },
+              {
+                "k": "word",
+                "lo": 5,
+                "hi": 7,
+                "p": 2,
+                "state": "skipped"
+              }
+            ],
+            "syntax": "AwAAAAAAAAkGZWNob29rChkAAAQAGQAEAgAYAwAEAQQYBAUCAQQFAAAAAgQCBAIABwECAwEABwECAgAABwECQQAAAAIBAgAAAAABAg=="
+          }
+        ],
+        "history": [
+          {
+            "seq": 1,
+            "t_ns": 0,
+            "event_seq": 0,
+            "vpid": 1073741824,
+            "kind": "RunStart"
+          },
+          {
+            "seq": 3,
+            "t_ns": 27708,
+            "event_seq": 2,
+            "u": 0,
+            "n": 2,
+            "command": {
+              "run": 2,
+              "vpid": 1073741824,
+              "seq": 2
+            },
+            "vpid": 1073741824,
+            "kind": "CmdStart"
+          },
+          {
+            "seq": 4,
+            "t_ns": 27708,
+            "event_seq": 3,
+            "u": 0,
+            "n": 2,
+            "command": {
+              "run": 2,
+              "vpid": 1073741824,
+              "seq": 2
+            },
+            "vpid": 1073741824,
+            "kind": "CmdExpanded",
+            "argv": [],
+            "assigns": [],
+            "resolved": "intrinsic",
+            "redirs": []
+          },
+          {
+            "seq": 5,
+            "t_ns": 56250,
+            "u": 0,
+            "n": 2,
+            "command": {
+              "run": 2,
+              "vpid": 1073741824,
+              "seq": 2
+            },
+            "vpid": 1073741824,
+            "kind": "Output",
+            "text": "ok\n",
+            "fd": 1
+          },
+          {
+            "seq": 6,
+            "t_ns": 57416,
+            "event_seq": 4,
+            "u": 0,
+            "n": 2,
+            "command": {
+              "run": 2,
+              "vpid": 1073741824,
+              "seq": 2
+            },
+            "vpid": 1073741824,
+            "kind": "CmdEnd",
+            "status": 0,
+            "dur_ns": 29708,
+            "pipestatus": []
+          },
+          {
+            "seq": 7,
+            "t_ns": 60875,
+            "event_seq": 5,
+            "vpid": 1073741824,
+            "kind": "RunEnd",
+            "status": 0
+          }
+        ]
+      }
+    },
+    "isError": false
+  },
+  "sessionId": "00000000-0000-4000-8000-000000000010",
+  "cwd": "/workspace/project"
+}

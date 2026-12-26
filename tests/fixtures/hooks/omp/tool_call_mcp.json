@@ -1,0 +1,13 @@
+{
+  "event": {
+    "type": "tool_call",
+    "toolName": "mcp__payments_refund",
+    "toolCallId": "call_mcp_bash_1:cmd:0",
+    "parentToolCallId": "call_mcp_bash_1",
+    "input": {
+      "order_id": 42
+    }
+  },
+  "sessionId": "00000000-0000-4000-8000-000000000010",
+  "cwd": "/workspace/project"
+}

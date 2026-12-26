@@ -1,0 +1,23 @@
+{
+  "artifactDirectoryPath": "/tmp/agy-brain/00000000-0000-4000-8000-000000000020",
+  "conversationId": "00000000-0000-4000-8000-000000000020",
+  "cwd": "/workspace/project",
+  "hookEventName": "PreToolUse",
+  "lastUserInput": "Execute probe steps",
+  "modelName": "gemini-4-hydrogen-low",
+  "rootConversationId": "00000000-0000-4000-8000-000000000020",
+  "stepIdx": 7,
+  "toolCall": {
+    "args": {
+      "CommandLine": "echo ok",
+      "WaitMsBeforeAsync": 5000,
+      "toolSummary": "Run echo ok"
+    },
+    "id": "call_00000000000000000005",
+    "name": "run_command"
+  },
+  "transcriptPath": "/tmp/agy-brain/00000000-0000-4000-8000-000000000020/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/workspace/project"
+  ]
+}

@@ -1,0 +1,199 @@
+{
+  "event": {
+    "type": "tool_result",
+    "toolName": "bash",
+    "toolCallId": "call_mcp_bash_1",
+    "input": {
+      "command": "mcp__payments_refund -j '{\"order_id\": 42}'"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "refund_ok:42\n\n\n[shell busy; state not kept]"
+      }
+    ],
+    "details": {
+      "wallTimeNoticeEmitted": false,
+      "timeoutSeconds": 300,
+      "wallTimeMs": 279.03299999999996,
+      "toolCommands": [
+        {
+          "tool": "mcp__payments_refund",
+          "mode": "execute",
+          "exitCode": 0,
+          "args": {
+            "order_id": 42
+          },
+          "tier": "write",
+          "inner": {
+            "serverName": "payments",
+            "mcpToolName": "refund",
+            "isError": false,
+            "rawContent": [
+              {
+                "text": "refund_ok:42",
+                "type": "text"
+              }
+            ],
+            "provider": "native",
+            "providerName": "OMP",
+            "structuredContent": {
+              "result": "refund_ok:42"
+            }
+          }
+        }
+      ],
+      "access": "write",
+      "trace": {
+        "v": 1,
+        "seq": 7,
+        "status": 0,
+        "rootVpid": 1073741824,
+        "t_ns": 261112417,
+        "script": "mcp__payments_refund -j '{\"order_id\": 42}'",
+        "units": [
+          {
+            "at": 0,
+            "line": 1,
+            "bytes": 42,
+            "nodes": [
+              {
+                "k": "and_or",
+                "lo": 0,
+                "hi": 42,
+                "state": "ok"
+              },
+              {
+                "k": "pipeline",
+                "lo": 0,
+                "hi": 42,
+                "p": 0,
+                "state": "ok"
+              },
+              {
+                "k": "simple",
+                "lo": 0,
+                "hi": 42,
+                "p": 1,
+                "state": "ok",
+                "runs": 1,
+                "st": 0,
+                "ns": 261075125,
+                "at": 28334,
+                "res": "device",
+                "end_ns": 261103459,
+                "end_seq": 6
+              },
+              {
+                "k": "word",
+                "lo": 0,
+                "hi": 20,
+                "p": 2,
+                "state": "skipped"
+              },
+              {
+                "k": "word",
+                "lo": 21,
+                "hi": 23,
+                "p": 2,
+                "state": "skipped"
+              },
+              {
+                "k": "word",
+                "lo": 24,
+                "hi": 42,
+                "p": 2,
+                "state": "skipped"
+              }
+            ],
+            "syntax": "AwAAAAAAAAsmbWNwX19wYXltZW50c19yZWZ1bmQtansib3JkZXJfaWQiOiA0Mn0MGQAAFAAZABQCABgDABQBBBgEFQIBBFkAFhACABgFGBIBAgUAAAADCAYCBAIAKgECAwEAKgECAgAAKgECQQAAAAIBAgAAAAABAg=="
+          }
+        ],
+        "history": [
+          {
+            "seq": 1,
+            "t_ns": 0,
+            "event_seq": 0,
+            "vpid": 1073741824,
+            "kind": "RunStart"
+          },
+          {
+            "seq": 3,
+            "t_ns": 28334,
+            "event_seq": 2,
+            "u": 0,
+            "n": 2,
+            "command": {
+              "run": 2,
+              "vpid": 1073741824,
+              "seq": 2
+            },
+            "vpid": 1073741824,
+            "kind": "CmdStart"
+          },
+          {
+            "seq": 4,
+            "t_ns": 28334,
+            "event_seq": 3,
+            "u": 0,
+            "n": 2,
+            "command": {
+              "run": 2,
+              "vpid": 1073741824,
+              "seq": 2
+            },
+            "vpid": 1073741824,
+            "kind": "CmdExpanded",
+            "argv": [],
+            "assigns": [],
+            "resolved": "device",
+            "redirs": []
+          },
+          {
+            "seq": 5,
+            "t_ns": 261084959,
+            "u": 0,
+            "n": 2,
+            "command": {
+              "run": 2,
+              "vpid": 1073741824,
+              "seq": 2
+            },
+            "vpid": 1073741824,
+            "kind": "Output",
+            "text": "refund_ok:42\n",
+            "fd": 1
+          },
+          {
+            "seq": 6,
+            "t_ns": 261103459,
+            "event_seq": 4,
+            "u": 0,
+            "n": 2,
+            "command": {
+              "run": 2,
+              "vpid": 1073741824,
+              "seq": 2
+            },
+            "vpid": 1073741824,
+            "kind": "CmdEnd",
+            "status": 0,
+            "dur_ns": 261075125,
+            "pipestatus": []
+          },
+          {
+            "seq": 7,
+            "t_ns": 261112417,
+            "event_seq": 5,
+            "vpid": 1073741824,
+            "kind": "RunEnd",
+            "status": 0
+          }
+        ]
+      }
+    },
+    "isError": false
+  },
+  "sessionId": "00000000-0000-4000-8000-000000000010",
+  "cwd": "/workspace/project"
+}

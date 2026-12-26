@@ -1,0 +1,23 @@
+{
+  "event": {
+    "type": "tool_result",
+    "toolName": "write",
+    "toolCallId": "call_write_1",
+    "input": {
+      "path": "created.txt",
+      "content": "alpha\n"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Successfully wrote 6 bytes to created.txt"
+      }
+    ],
+    "details": {
+      "resolvedPath": "/workspace/project/created.txt"
+    },
+    "isError": false
+  },
+  "sessionId": "00000000-0000-4000-8000-000000000010",
+  "cwd": "/workspace/project"
+}

@@ -1,0 +1,41 @@
+{
+  "event": {
+    "type": "tool_result",
+    "toolName": "edit",
+    "toolCallId": "call_multi_edit_1",
+    "input": {
+      "input": "@@:open a.txt\n@@:find\none\n@@:rep\nONE\n@@:open b.txt\n@@:find\ntwo\n@@:rep\nTWO\n"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "[a.txt]\n1:ONE\n\n[b.txt]\n1:TWO"
+      }
+    ],
+    "details": {
+      "diff": "-1|one\n+1|ONE\n-1|two\n+1|TWO",
+      "firstChangedLine": 1,
+      "perFileResults": [
+        {
+          "path": "/workspace/project/a.txt",
+          "diff": "-1|one\n+1|ONE",
+          "firstChangedLine": 1,
+          "op": "update",
+          "oldText": "one\n",
+          "newText": "ONE\n"
+        },
+        {
+          "path": "/workspace/project/b.txt",
+          "diff": "-1|two\n+1|TWO",
+          "firstChangedLine": 1,
+          "op": "update",
+          "oldText": "two\n",
+          "newText": "TWO\n"
+        }
+      ]
+    },
+    "isError": false
+  },
+  "sessionId": "00000000-0000-4000-8000-000000000010",
+  "cwd": "/workspace/project"
+}

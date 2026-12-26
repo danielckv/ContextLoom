@@ -1,0 +1,34 @@
+{
+  "dropstitch": {
+    "SessionStart": [
+      {
+        "command": "dropstitch hook agy",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file|call_mcp_tool|mcp_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "dropstitch hook agy",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "read_file|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "dropstitch hook agy",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

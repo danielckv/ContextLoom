@@ -1,0 +1,12 @@
+{
+  "name": "dropstitch-omp",
+  "version": "0.1.0",
+  "description": "Shared memory for AI coding agents that marks conclusions stale when underlying rows or files change",
+  "author": "Dropstitch Maintainers",
+  "license": "MIT",
+  "type": "module",
+  "omp": {
+    "extensions": ["./src/index.ts"],
+    "skills": ["./skills"]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "artifactDirectoryPath": "/tmp/agy-brain/00000000-0000-4000-8000-000000000020",
+  "conversationId": "00000000-0000-4000-8000-000000000020",
+  "cwd": "/workspace/project",
+  "error": "file does not exist",
+  "hookEventName": "PostToolUse",
+  "lastUserInput": "Execute probe steps",
+  "modelName": "gemini-4-hydrogen-low",
+  "result": "",
+  "rootConversationId": "00000000-0000-4000-8000-000000000020",
+  "stepIdx": 4,
+  "toolCall": {
+    "args": {
+      "Path": "/workspace/project/missing.txt"
+    },
+    "id": "call_00000000000000000002",
+    "name": "read_file"
+  },
+  "transcriptPath": "/tmp/agy-brain/00000000-0000-4000-8000-000000000020/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/workspace/project"
+  ]
+}

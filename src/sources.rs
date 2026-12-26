@@ -19,7 +19,7 @@ use crate::config::{
     Config, FilesConfig, ParamType, PostgresSourceConfig, SourceConfig, compile_postgres_query,
 };
 use crate::types::{
-    DropstitchError, LimitsConfig, Result, SourceKind, SourceMeta, sha256_hex, source_node_id,
+    ContextLoomError, LimitsConfig, Result, SourceKind, SourceMeta, sha256_hex, source_node_id,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,13 +74,13 @@ impl From<std::io::Error> for FileCheckError {
     }
 }
 
-impl From<FileCheckError> for DropstitchError {
+impl From<FileCheckError> for ContextLoomError {
     fn from(err: FileCheckError) -> Self {
         match err {
             FileCheckError::Rejected(rej) => {
-                DropstitchError::Source(format!("{}: {}", rej.reason_code(), rej.message()))
+                ContextLoomError::Source(format!("{}: {}", rej.reason_code(), rej.message()))
             }
-            FileCheckError::Io(e) => DropstitchError::Source(format!("file io error: {e}")),
+            FileCheckError::Io(e) => ContextLoomError::Source(format!("file io error: {e}")),
         }
     }
 }
@@ -130,7 +130,7 @@ impl BoundSqlParam {
             match &value {
                 TypedParamValue::Str(s) => Some(parse_uuid_bytes(s)?),
                 _ => {
-                    return Err(DropstitchError::InvalidInput(
+                    return Err(ContextLoomError::InvalidInput(
                         "uuid parameter must be a string".to_string(),
                     ));
                 }
@@ -669,7 +669,7 @@ fn enforce_file_path_policies(
 ) -> std::result::Result<(), FileCheckError> {
     for segment in rel_path.split('/') {
         let lower = segment.to_ascii_lowercase();
-        if segment == ".git" || segment == ".dropstitch" {
+        if segment == ".git" || segment == ".contextloom" {
             return Err(FileCheckError::Rejected(FileRejection::DeniedPath(
                 "internal repository metadata directory is excluded".to_string(),
             )));
@@ -853,7 +853,7 @@ fn glob_match_component(pat: &[u8], txt: &[u8]) -> bool {
 pub fn validate_readonly_sql_template(query: &str) -> Result<()> {
     let tokens = tokenize_sql_outside_literals(query);
     if tokens.is_empty() {
-        return Err(DropstitchError::Source(
+        return Err(ContextLoomError::Source(
             "postgres query template is empty".to_string(),
         ));
     }
@@ -863,7 +863,7 @@ pub fn validate_readonly_sql_template(query: &str) -> Result<()> {
         if tok == ";" {
             let has_more = tokens[idx + 1..].iter().any(|t| t != ";");
             if has_more {
-                return Err(DropstitchError::Source(
+                return Err(ContextLoomError::Source(
                     "write/multi-statement template rejected: multiple SQL statements are not allowed"
                         .to_string(),
                 ));
@@ -874,14 +874,14 @@ pub fn validate_readonly_sql_template(query: &str) -> Result<()> {
     }
 
     let Some(first) = non_semi_tokens.first().copied() else {
-        return Err(DropstitchError::Source(
+        return Err(ContextLoomError::Source(
             "postgres query template has no statement".to_string(),
         ));
     };
 
     let allowed_head = matches!(first, "SELECT" | "WITH" | "VALUES" | "TABLE");
     if !allowed_head {
-        return Err(DropstitchError::Source(format!(
+        return Err(ContextLoomError::Source(format!(
             "write template rejected: query must start with SELECT/WITH/VALUES/TABLE, got {first}"
         )));
     }
@@ -893,7 +893,7 @@ pub fn validate_readonly_sql_template(query: &str) -> Result<()> {
     ];
     for tok in &non_semi_tokens {
         if FORBIDDEN_KEYWORDS.contains(tok) {
-            return Err(DropstitchError::Source(format!(
+            return Err(ContextLoomError::Source(format!(
                 "write template rejected: forbidden SQL keyword {tok}"
             )));
         }
@@ -1033,7 +1033,7 @@ pub fn normalize_pg_params(
         None | Some(Value::Null) => &empty,
         Some(Value::Object(m)) => m,
         Some(_) => {
-            return Err(DropstitchError::InvalidInput(
+            return Err(ContextLoomError::InvalidInput(
                 "postgres params must be a JSON object".to_string(),
             ));
         }
@@ -1041,7 +1041,7 @@ pub fn normalize_pg_params(
 
     for key in obj.keys() {
         if !declared.contains_key(key) {
-            return Err(DropstitchError::InvalidInput(format!(
+            return Err(ContextLoomError::InvalidInput(format!(
                 "unexpected parameter {key:?}"
             )));
         }
@@ -1050,7 +1050,7 @@ pub fn normalize_pg_params(
     let mut out = BTreeMap::new();
     for (name, ptype) in declared {
         let raw_val = obj.get(name).ok_or_else(|| {
-            DropstitchError::InvalidInput(format!("missing required parameter {name:?}"))
+            ContextLoomError::InvalidInput(format!("missing required parameter {name:?}"))
         })?;
         let typed = parse_typed_param(*ptype, raw_val, name)?;
         out.insert(name.clone(), typed);
@@ -1062,16 +1062,16 @@ fn parse_typed_param(ptype: ParamType, val: &Value, name: &str) -> Result<TypedP
     match ptype {
         ParamType::Int => {
             let n = val.as_i64().ok_or_else(|| {
-                DropstitchError::InvalidInput(format!("parameter {name:?} must be an integer"))
+                ContextLoomError::InvalidInput(format!("parameter {name:?} must be an integer"))
             })?;
             Ok(TypedParamValue::Int(n))
         }
         ParamType::Float => {
             let f = val.as_f64().ok_or_else(|| {
-                DropstitchError::InvalidInput(format!("parameter {name:?} must be a number"))
+                ContextLoomError::InvalidInput(format!("parameter {name:?} must be a number"))
             })?;
             if !f.is_finite() {
-                return Err(DropstitchError::InvalidInput(format!(
+                return Err(ContextLoomError::InvalidInput(format!(
                     "parameter {name:?} must be finite"
                 )));
             }
@@ -1080,19 +1080,19 @@ fn parse_typed_param(ptype: ParamType, val: &Value, name: &str) -> Result<TypedP
         }
         ParamType::Bool => {
             let b = val.as_bool().ok_or_else(|| {
-                DropstitchError::InvalidInput(format!("parameter {name:?} must be a boolean"))
+                ContextLoomError::InvalidInput(format!("parameter {name:?} must be a boolean"))
             })?;
             Ok(TypedParamValue::Bool(b))
         }
         ParamType::Str => {
             let s = val.as_str().ok_or_else(|| {
-                DropstitchError::InvalidInput(format!("parameter {name:?} must be a string"))
+                ContextLoomError::InvalidInput(format!("parameter {name:?} must be a string"))
             })?;
             Ok(TypedParamValue::Str(s.to_string()))
         }
         ParamType::Uuid => {
             let s = val.as_str().ok_or_else(|| {
-                DropstitchError::InvalidInput(format!("parameter {name:?} must be a UUID string"))
+                ContextLoomError::InvalidInput(format!("parameter {name:?} must be a UUID string"))
             })?;
             let bytes = parse_uuid_bytes(s)?;
             Ok(TypedParamValue::Str(format_uuid_bytes(&bytes)))
@@ -1111,7 +1111,7 @@ fn parse_uuid_bytes(s: &str) -> Result<[u8; 16]> {
             || parts[3].len() != 4
             || parts[4].len() != 12
         {
-            return Err(DropstitchError::InvalidInput(format!(
+            return Err(ContextLoomError::InvalidInput(format!(
                 "invalid UUID format: {s:?}"
             )));
         }
@@ -1119,15 +1119,15 @@ fn parse_uuid_bytes(s: &str) -> Result<[u8; 16]> {
     } else if trimmed.len() == 32 {
         trimmed.to_string()
     } else {
-        return Err(DropstitchError::InvalidInput(format!(
+        return Err(ContextLoomError::InvalidInput(format!(
             "invalid UUID length: {s:?}"
         )));
     };
 
     let decoded = hex::decode(&hex_only)
-        .map_err(|_| DropstitchError::InvalidInput(format!("invalid UUID hex: {s:?}")))?;
+        .map_err(|_| ContextLoomError::InvalidInput(format!("invalid UUID hex: {s:?}")))?;
     let bytes: [u8; 16] = decoded.try_into().map_err(|_| {
-        DropstitchError::InvalidInput(format!("invalid UUID byte length: {s:?}"))
+        ContextLoomError::InvalidInput(format!("invalid UUID byte length: {s:?}"))
     })?;
     Ok(bytes)
 }
@@ -1150,10 +1150,10 @@ pub fn query_postgres_source(
     validate_readonly_sql_template(&pg_cfg.query)?;
     let (compiled_sql, param_order) = compile_postgres_query(&pg_cfg.query)?;
     let dsn = env::var(&pg_cfg.dsn_env).map_err(|_| {
-        DropstitchError::Source(format!("missing_env: {} is not set", pg_cfg.dsn_env))
+        ContextLoomError::Source(format!("missing_env: {} is not set", pg_cfg.dsn_env))
     })?;
     if dsn.trim().is_empty() {
-        return Err(DropstitchError::Source(format!(
+        return Err(ContextLoomError::Source(format!(
             "missing_env: {} is empty",
             pg_cfg.dsn_env
         )));
@@ -1162,10 +1162,10 @@ pub fn query_postgres_source(
     let mut bound_params = Vec::with_capacity(param_order.len());
     for pname in &param_order {
         let ptype = pg_cfg.params.get(pname).copied().ok_or_else(|| {
-            DropstitchError::Config(format!("undeclared query parameter {pname:?}"))
+            ContextLoomError::Config(format!("undeclared query parameter {pname:?}"))
         })?;
         let pval = params.get(pname).cloned().ok_or_else(|| {
-            DropstitchError::InvalidInput(format!("missing parameter {pname:?}"))
+            ContextLoomError::InvalidInput(format!("missing parameter {pname:?}"))
         })?;
         bound_params.push(BoundSqlParam::new(ptype, pval)?);
     }
@@ -1215,10 +1215,10 @@ pub fn check_postgres_source_health(
     validate_readonly_sql_template(&pg_cfg.query)?;
     let (compiled_sql, _) = compile_postgres_query(&pg_cfg.query)?;
     let dsn = env::var(&pg_cfg.dsn_env).map_err(|_| {
-        DropstitchError::Source(format!("missing_env: {} is not set", pg_cfg.dsn_env))
+        ContextLoomError::Source(format!("missing_env: {} is not set", pg_cfg.dsn_env))
     })?;
     if dsn.trim().is_empty() {
-        return Err(DropstitchError::Source(format!(
+        return Err(ContextLoomError::Source(format!(
             "missing_env: {} is empty",
             pg_cfg.dsn_env
         )));
@@ -1229,7 +1229,7 @@ pub fn check_postgres_source_health(
     let rt = RuntimeBuilder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(|e| DropstitchError::Source(format!("tokio runtime error: {e}")))?;
+        .map_err(|e| ContextLoomError::Source(format!("tokio runtime error: {e}")))?;
 
     rt.block_on(async move {
         tokio::time::timeout(timeout_dur, async {
@@ -1239,22 +1239,22 @@ pub fn check_postgres_source_health(
                 .read_only(true)
                 .start()
                 .await
-                .map_err(|e| DropstitchError::Source(format!("postgres begin error: {e}")))?;
+                .map_err(|e| ContextLoomError::Source(format!("postgres begin error: {e}")))?;
             let stmt_sql = format!("SET LOCAL statement_timeout = {}", timeout_ms.max(1));
             tx.batch_execute(&stmt_sql)
                 .await
-                .map_err(|e| DropstitchError::Source(format!("postgres timeout setup error: {e}")))?;
+                .map_err(|e| ContextLoomError::Source(format!("postgres timeout setup error: {e}")))?;
             let _stmt: Statement = tx
                 .prepare(&compiled_sql)
                 .await
-                .map_err(|e| DropstitchError::Source(format!("postgres prepare error: {e}")))?;
+                .map_err(|e| ContextLoomError::Source(format!("postgres prepare error: {e}")))?;
             tx.rollback()
                 .await
-                .map_err(|e| DropstitchError::Source(format!("postgres rollback error: {e}")))?;
-            Ok::<(), DropstitchError>(())
+                .map_err(|e| ContextLoomError::Source(format!("postgres rollback error: {e}")))?;
+            Ok::<(), ContextLoomError>(())
         })
         .await
-        .map_err(|_| DropstitchError::Timeout(format!("postgres health check timed out after {timeout_ms}ms")))?
+        .map_err(|_| ContextLoomError::Timeout(format!("postgres health check timed out after {timeout_ms}ms")))?
     })
 }
 
@@ -1264,7 +1264,7 @@ fn parse_pg_dsn(dsn: &str, connect_timeout: Duration) -> Result<(PgConfig, bool)
     let normalized_dsn = normalize_sslmode_in_dsn(dsn);
     let mut cfg: PgConfig = normalized_dsn
         .parse()
-        .map_err(|e| DropstitchError::Source(format!("invalid postgres DSN: {e}")))?;
+        .map_err(|e| ContextLoomError::Source(format!("invalid postgres DSN: {e}")))?;
     cfg.connect_timeout(connect_timeout);
 
     let has_only_unix_hosts = !cfg.get_hosts().is_empty()
@@ -1314,7 +1314,7 @@ async fn connect_tokio_pg(cfg: &mut PgConfig, use_tls: bool) -> Result<tokio_pos
         let (client, connection) = cfg
             .connect(tls)
             .await
-            .map_err(|e| DropstitchError::Source(format!("postgres tls connect failed: {e}")))?;
+            .map_err(|e| ContextLoomError::Source(format!("postgres tls connect failed: {e}")))?;
         tokio::spawn(async move {
             let _ = connection.await;
         });
@@ -1323,7 +1323,7 @@ async fn connect_tokio_pg(cfg: &mut PgConfig, use_tls: bool) -> Result<tokio_pos
         let (client, connection) = cfg
             .connect(NoTls)
             .await
-            .map_err(|e| DropstitchError::Source(format!("postgres connect failed: {e}")))?;
+            .map_err(|e| ContextLoomError::Source(format!("postgres connect failed: {e}")))?;
         tokio::spawn(async move {
             let _ = connection.await;
         });
@@ -1343,7 +1343,7 @@ fn execute_pg_readonly(
     let rt = RuntimeBuilder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(|e| DropstitchError::Source(format!("tokio runtime error: {e}")))?;
+        .map_err(|e| ContextLoomError::Source(format!("tokio runtime error: {e}")))?;
 
     rt.block_on(async move {
         tokio::time::timeout(timeout_dur, async {
@@ -1353,17 +1353,17 @@ fn execute_pg_readonly(
                 .read_only(true)
                 .start()
                 .await
-                .map_err(|e| DropstitchError::Source(format!("postgres begin error: {e}")))?;
+                .map_err(|e| ContextLoomError::Source(format!("postgres begin error: {e}")))?;
 
             let stmt_sql = format!("SET LOCAL statement_timeout = {}", timeout_ms.max(1));
             tx.batch_execute(&stmt_sql)
                 .await
-                .map_err(|e| DropstitchError::Source(format!("postgres timeout setup error: {e}")))?;
+                .map_err(|e| ContextLoomError::Source(format!("postgres timeout setup error: {e}")))?;
 
             let stmt = tx
                 .prepare(compiled_sql)
                 .await
-                .map_err(|e| DropstitchError::Source(format!("postgres query error: {e}")))?;
+                .map_err(|e| ContextLoomError::Source(format!("postgres query error: {e}")))?;
 
             let refs: Vec<&(dyn ToSql + Sync)> = bound_params
                 .iter()
@@ -1372,26 +1372,26 @@ fn execute_pg_readonly(
             let portal = tx
                 .bind(&stmt, &refs)
                 .await
-                .map_err(|e| DropstitchError::Source(format!("postgres bind error: {e}")))?;
+                .map_err(|e| ContextLoomError::Source(format!("postgres bind error: {e}")))?;
 
             let limit = i32::try_from(max_rows.saturating_add(1)).unwrap_or(i32::MAX);
             let rows = tx
                 .query_portal(&portal, limit)
                 .await
-                .map_err(|e| DropstitchError::Source(format!("postgres query error: {e}")))?;
+                .map_err(|e| ContextLoomError::Source(format!("postgres query error: {e}")))?;
 
             if rows.len() > max_rows {
                 let _ = tx.rollback().await;
-                return Err(DropstitchError::Source("too_many_rows".to_string()));
+                return Err(ContextLoomError::Source("too_many_rows".to_string()));
             }
 
             tx.commit()
                 .await
-                .map_err(|e| DropstitchError::Source(format!("postgres commit error: {e}")))?;
+                .map_err(|e| ContextLoomError::Source(format!("postgres commit error: {e}")))?;
             Ok(rows)
         })
         .await
-        .map_err(|_| DropstitchError::Timeout(format!("postgres source timed out after {timeout_ms}ms")))?
+        .map_err(|_| ContextLoomError::Timeout(format!("postgres source timed out after {timeout_ms}ms")))?
     })
 }
 
@@ -1419,7 +1419,7 @@ fn decode_pg_row(row: &Row) -> Result<Value> {
     for (idx, col) in row.columns().iter().enumerate() {
         let cell: PgJsonCell = row
             .try_get(idx)
-            .map_err(|e| DropstitchError::Source(format!("postgres row decode error: {e}")))?;
+            .map_err(|e| ContextLoomError::Source(format!("postgres row decode error: {e}")))?;
         let key = if map.contains_key(col.name()) {
             format!("{}_{idx}", col.name())
         } else {
@@ -1851,7 +1851,7 @@ pub fn read_configured_source(
                     _ => true,
                 };
                 if non_empty {
-                    return Err(DropstitchError::InvalidInput(format!(
+                    return Err(ContextLoomError::InvalidInput(format!(
                         "file source {name:?} does not accept parameters"
                     )));
                 }
@@ -1931,12 +1931,12 @@ pub fn recheck_source_meta(
                 })?;
             let cfg_ref = cfg.ok_or_else(|| CheckFailure::SourceError {
                 code: "missing_config",
-                detail: "dropstitch.toml is required for postgres sources".to_string(),
+                detail: "contextloom.toml is required for postgres sources".to_string(),
             })?;
             let Some(SourceConfig::Postgres(pg_cfg)) = cfg_ref.source.get(source_name) else {
                 return Err(CheckFailure::SourceError {
                     code: "missing_source_config",
-                    detail: format!("source {source_name:?} not found in dropstitch.toml"),
+                    detail: format!("source {source_name:?} not found in contextloom.toml"),
                 });
             };
             let raw_params = loc.get("params");
@@ -1964,17 +1964,17 @@ pub fn recheck_source_meta(
                     };
                     Ok((updated_meta, pg_res.fingerprint))
                 }
-                Err(DropstitchError::Timeout(msg)) => Err(CheckFailure::SourceError {
+                Err(ContextLoomError::Timeout(msg)) => Err(CheckFailure::SourceError {
                     code: "timeout",
                     detail: msg,
                 }),
-                Err(DropstitchError::Source(msg)) if msg == "too_many_rows" => {
+                Err(ContextLoomError::Source(msg)) if msg == "too_many_rows" => {
                     Err(CheckFailure::SourceError {
                         code: "too_many_rows",
                         detail: msg,
                     })
                 }
-                Err(DropstitchError::Source(msg)) if msg.starts_with("missing_env:") => {
+                Err(ContextLoomError::Source(msg)) if msg.starts_with("missing_env:") => {
                     Err(CheckFailure::SourceError {
                         code: "missing_env",
                         detail: msg,

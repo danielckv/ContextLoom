@@ -15,7 +15,7 @@ use crate::sources::{
 };
 use crate::store::Store;
 use crate::types::{
-    ClaimState, DropstitchError, LimitsConfig, ObserveStatus, OnUnknown, Result, SourceKind,
+    ClaimState, ContextLoomError, LimitsConfig, ObserveStatus, OnUnknown, Result, SourceKind,
     SourceMeta, StateEntry, StateMode, StateOutcome, WorkspaceStats, claim_node_id,
     is_safe_hook_path, normalize_claim_id, now_epoch_s, strip_control_chars,
 };
@@ -53,21 +53,21 @@ struct ReadSourceParams {
 fn handle_read_source(ctx: &BrokerContext, workspace: &str, raw_params: Value) -> Result<Value> {
     let p: ReadSourceParams = parse_params(raw_params)?;
     if p.session_id.is_empty() {
-        return Err(DropstitchError::NoSession);
+        return Err(ContextLoomError::NoSession);
     }
 
     let cfg = ctx.config.as_ref().ok_or_else(|| {
-        DropstitchError::Config("dropstitch.toml is required for read_source".to_string())
+        ContextLoomError::Config("contextloom.toml is required for read_source".to_string())
     })?;
     let src_cfg = cfg.source.get(&p.name).ok_or_else(|| {
-        DropstitchError::InvalidInput(format!("unknown configured source: {}", p.name))
+        ContextLoomError::InvalidInput(format!("unknown configured source: {}", p.name))
     })?;
 
     let now = now_epoch_s();
     {
         let mut store = lock_store(ctx)?;
         if store.get_session(workspace, &p.session_id, now)?.is_none() {
-            return Err(DropstitchError::NoSession);
+            return Err(ContextLoomError::NoSession);
         }
     }
 
@@ -130,7 +130,7 @@ fn handle_read_source(ctx: &BrokerContext, workspace: &str, raw_params: Value) -
         }
     }
 
-    Err(DropstitchError::Source(format!(
+    Err(ContextLoomError::Source(format!(
         "source {} changed concurrently across retry limit",
         p.name
     )))
@@ -191,7 +191,7 @@ fn handle_observe_file(ctx: &BrokerContext, workspace: &str, raw_params: Value) 
                 }));
             }
             Err(FileCheckError::Io(e)) => {
-                return Err(DropstitchError::Source(format!("file read error: {e}")));
+                return Err(ContextLoomError::Source(format!("file read error: {e}")));
             }
         };
 
@@ -238,7 +238,7 @@ fn handle_observe_file(ctx: &BrokerContext, workspace: &str, raw_params: Value) 
         }
     }
 
-    Err(DropstitchError::Source(
+    Err(ContextLoomError::Source(
         "file changed concurrently across retry limit".to_string(),
     ))
 }
@@ -444,7 +444,7 @@ fn handle_gate_eval(ctx: &BrokerContext, workspace: &str, raw_params: Value) -> 
 
 fn unknown_session_gate_reply(on_unknown: OnUnknown) -> Value {
     let decision = on_unknown_decision(on_unknown);
-    let reason = "Dropstitch session is missing or expired; evidence state is unknown.";
+    let reason = "ContextLoom session is missing or expired; evidence state is unknown.";
     let mut out = Map::new();
     out.insert("decision".to_string(), Value::String(decision.to_string()));
     out.insert("state".to_string(), Value::String("unknown".to_string()));
@@ -791,14 +791,14 @@ fn query_claim_authors(
     let mut stmt = store
         .conn()
         .prepare(&sql)
-        .map_err(|e| DropstitchError::Store(e.to_string()))?;
+        .map_err(|e| ContextLoomError::Store(e.to_string()))?;
     let mut rows = stmt
         .query(params_from_iter(vals))
-        .map_err(|e| DropstitchError::Store(e.to_string()))?;
+        .map_err(|e| ContextLoomError::Store(e.to_string()))?;
     let mut out = BTreeMap::new();
-    while let Some(row) = rows.next().map_err(|e| DropstitchError::Store(e.to_string()))? {
-        let cid: String = row.get(0).map_err(|e| DropstitchError::Store(e.to_string()))?;
-        let author: String = row.get(1).map_err(|e| DropstitchError::Store(e.to_string()))?;
+    while let Some(row) = rows.next().map_err(|e| ContextLoomError::Store(e.to_string()))? {
+        let cid: String = row.get(0).map_err(|e| ContextLoomError::Store(e.to_string()))?;
+        let author: String = row.get(1).map_err(|e| ContextLoomError::Store(e.to_string()))?;
         out.insert(cid, author);
     }
     Ok(out)
@@ -838,14 +838,14 @@ fn query_session_claims_for_sources(
     let mut stmt = store
         .conn()
         .prepare(&sql)
-        .map_err(|e| DropstitchError::Store(e.to_string()))?;
+        .map_err(|e| ContextLoomError::Store(e.to_string()))?;
     let mut rows = stmt
         .query(params_from_iter(vals))
-        .map_err(|e| DropstitchError::Store(e.to_string()))?;
+        .map_err(|e| ContextLoomError::Store(e.to_string()))?;
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    while let Some(row) = rows.next().map_err(|e| DropstitchError::Store(e.to_string()))? {
-        let nid: String = row.get(0).map_err(|e| DropstitchError::Store(e.to_string()))?;
-        let cid: String = row.get(1).map_err(|e| DropstitchError::Store(e.to_string()))?;
+    while let Some(row) = rows.next().map_err(|e| ContextLoomError::Store(e.to_string()))? {
+        let nid: String = row.get(0).map_err(|e| ContextLoomError::Store(e.to_string()))?;
+        let cid: String = row.get(1).map_err(|e| ContextLoomError::Store(e.to_string()))?;
         out.entry(nid).or_default().push(cid);
     }
     Ok(out)
@@ -956,7 +956,7 @@ fn handle_doctor_info(ctx: &BrokerContext, workspace: &str) -> Result<Value> {
             params![workspace],
             |r| r.get(0),
         )
-        .map_err(|e| DropstitchError::Store(e.to_string()))?;
+        .map_err(|e| ContextLoomError::Store(e.to_string()))?;
     let meta_row: Option<(String, i32, i64)> = store
         .conn()
         .query_row(
@@ -965,7 +965,7 @@ fn handle_doctor_info(ctx: &BrokerContext, workspace: &str) -> Result<Value> {
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()
-        .map_err(|e| DropstitchError::Store(e.to_string()))?;
+        .map_err(|e| ContextLoomError::Store(e.to_string()))?;
 
     let index_meta = meta_row.map(|(embedder, dim, last_scan_at)| {
         json!({
@@ -984,13 +984,13 @@ fn handle_doctor_info(ctx: &BrokerContext, workspace: &str) -> Result<Value> {
 
 fn parse_params<T: for<'de> Deserialize<'de>>(params: Value) -> Result<T> {
     serde_json::from_value(params)
-        .map_err(|e| DropstitchError::InvalidInput(format!("invalid params: {e}")))
+        .map_err(|e| ContextLoomError::InvalidInput(format!("invalid params: {e}")))
 }
 
 fn lock_store(ctx: &BrokerContext) -> Result<std::sync::MutexGuard<'_, Store>> {
     ctx.store
         .lock()
-        .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))
+        .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))
 }
 
 fn discover_workspace(workspace_root: Option<&Path>) -> Result<(PathBuf, String, Option<Config>)> {
@@ -1019,25 +1019,25 @@ pub fn cli_why(args: &[String]) -> Result<i32> {
     while i < args.len() {
         match args[i].as_str() {
             "--help" | "-h" => {
-                eprintln!("Usage: dropstitch why <claim_id> [--workspace-root DIR] [--json]");
+                eprintln!("Usage: contextloom why <claim_id> [--workspace-root DIR] [--json]");
                 return Ok(0);
             }
             "--json" => json_out = true,
             "--workspace-root" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--workspace-root requires a path".to_string())
+                    ContextLoomError::InvalidInput("--workspace-root requires a path".to_string())
                 })?;
                 workspace_root = Some(PathBuf::from(v));
             }
             other if other.starts_with('-') => {
-                return Err(DropstitchError::InvalidInput(format!(
+                return Err(ContextLoomError::InvalidInput(format!(
                     "unknown why option: {other}"
                 )));
             }
             val => {
                 if claim_id.is_some() {
-                    return Err(DropstitchError::InvalidInput(
+                    return Err(ContextLoomError::InvalidInput(
                         "unexpected extra positional argument for why".to_string(),
                     ));
                 }
@@ -1048,14 +1048,14 @@ pub fn cli_why(args: &[String]) -> Result<i32> {
     }
 
     let cid = claim_id.ok_or_else(|| {
-        DropstitchError::InvalidInput("missing <claim_id> argument for why".to_string())
+        ContextLoomError::InvalidInput("missing <claim_id> argument for why".to_string())
     })?;
     let (root, ws, _) = discover_workspace(workspace_root.as_deref())?;
     let mut client = BrokerClient::new(&root, &ws);
     let report = client.why(&cid)?;
 
     let Some(rep) = report else {
-        return Err(DropstitchError::InvalidInput(format!(
+        return Err(ContextLoomError::InvalidInput(format!(
             "claim not found: {cid}"
         )));
     };
@@ -1113,7 +1113,7 @@ pub fn cli_watch(args: &[String]) -> Result<i32> {
         match args[i].as_str() {
             "--help" | "-h" => {
                 eprintln!(
-                    "Usage: dropstitch watch [--interval SECS] [--once] [--max-ticks N] [--workspace-root DIR] [--json]"
+                    "Usage: contextloom watch [--interval SECS] [--once] [--max-ticks N] [--workspace-root DIR] [--json]"
                 );
                 return Ok(0);
             }
@@ -1122,13 +1122,13 @@ pub fn cli_watch(args: &[String]) -> Result<i32> {
             "--interval" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--interval requires seconds".to_string())
+                    ContextLoomError::InvalidInput("--interval requires seconds".to_string())
                 })?;
                 interval_s = v.parse::<u64>().map_err(|e| {
-                    DropstitchError::InvalidInput(format!("invalid --interval {v:?}: {e}"))
+                    ContextLoomError::InvalidInput(format!("invalid --interval {v:?}: {e}"))
                 })?;
                 if interval_s == 0 {
-                    return Err(DropstitchError::InvalidInput(
+                    return Err(ContextLoomError::InvalidInput(
                         "--interval must be > 0".to_string(),
                     ));
                 }
@@ -1136,21 +1136,21 @@ pub fn cli_watch(args: &[String]) -> Result<i32> {
             "--max-ticks" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--max-ticks requires a count".to_string())
+                    ContextLoomError::InvalidInput("--max-ticks requires a count".to_string())
                 })?;
                 max_ticks = Some(v.parse::<usize>().map_err(|e| {
-                    DropstitchError::InvalidInput(format!("invalid --max-ticks {v:?}: {e}"))
+                    ContextLoomError::InvalidInput(format!("invalid --max-ticks {v:?}: {e}"))
                 })?);
             }
             "--workspace-root" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--workspace-root requires a path".to_string())
+                    ContextLoomError::InvalidInput("--workspace-root requires a path".to_string())
                 })?;
                 workspace_root = Some(PathBuf::from(v));
             }
             other => {
-                return Err(DropstitchError::InvalidInput(format!(
+                return Err(ContextLoomError::InvalidInput(format!(
                     "unknown watch option: {other}"
                 )));
             }
@@ -1234,7 +1234,7 @@ pub fn cli_demo(args: &[String]) -> Result<i32> {
     while i < args.len() {
         match args[i].as_str() {
             "--help" | "-h" => {
-                eprintln!("Usage: dropstitch demo [--postgres] [--dsn DSN] [--json]");
+                eprintln!("Usage: contextloom demo [--postgres] [--dsn DSN] [--json]");
                 return Ok(0);
             }
             "--postgres" => use_postgres = true,
@@ -1242,13 +1242,13 @@ pub fn cli_demo(args: &[String]) -> Result<i32> {
             "--dsn" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--dsn requires a Postgres DSN".to_string())
+                    ContextLoomError::InvalidInput("--dsn requires a Postgres DSN".to_string())
                 })?;
                 dsn_override = Some(v.clone());
                 use_postgres = true;
             }
             other => {
-                return Err(DropstitchError::InvalidInput(format!(
+                return Err(ContextLoomError::InvalidInput(format!(
                     "unknown demo option: {other}"
                 )));
             }
@@ -1269,18 +1269,18 @@ pub fn cli_demo(args: &[String]) -> Result<i32> {
     );
     if use_postgres {
         let dsn = dsn_override
-            .or_else(|| std::env::var("DROPSTITCH_DEMO_DSN").ok())
+            .or_else(|| std::env::var("CONTEXTLOOM_DEMO_DSN").ok())
             .ok_or_else(|| {
-                DropstitchError::InvalidInput(
-                    "--postgres requires --dsn <DSN> or DROPSTITCH_DEMO_DSN env var".to_string(),
+                ContextLoomError::InvalidInput(
+                    "--postgres requires --dsn <DSN> or CONTEXTLOOM_DEMO_DSN env var".to_string(),
                 )
             })?;
         // Validate DSN connectivity via check_postgres_source_health semantics without storing secret in config.
-        let env_key = "DROPSTITCH_DEMO_DSN";
+        let env_key = "CONTEXTLOOM_DEMO_DSN";
         // Safe in single-process CLI demo execution before spawning worker threads.
         unsafe { std::env::set_var(env_key, dsn) };
         config_toml.push_str(
-            "\n[source.pg_check]\nkind = \"postgres\"\ndsn_env = \"DROPSTITCH_DEMO_DSN\"\nquery = \"SELECT 1 AS ok\"\n",
+            "\n[source.pg_check]\nkind = \"postgres\"\ndsn_env = \"CONTEXTLOOM_DEMO_DSN\"\nquery = \"SELECT 1 AS ok\"\n",
         );
     }
 
@@ -1334,12 +1334,12 @@ pub fn cli_demo(args: &[String]) -> Result<i32> {
             now,
         )?;
         if !res.is_ok() {
-            return Err(DropstitchError::Store(format!("demo claim failed: {res:?}")));
+            return Err(ContextLoomError::Store(format!("demo claim failed: {res:?}")));
         }
         // 2. Agent 2 (omp) recalls the claim.
         let recalled = s.recall_claims_at("demo", "omp-2", &[node_id.clone()], None, 10, 3600, now)?;
         if recalled.is_empty() {
-            return Err(DropstitchError::Store("demo recall returned empty".to_string()));
+            return Err(ContextLoomError::Store("demo recall returned empty".to_string()));
         }
     }
 
@@ -1414,19 +1414,19 @@ pub fn cli_doctor(args: &[String]) -> Result<i32> {
     while i < args.len() {
         match args[i].as_str() {
             "--help" | "-h" => {
-                eprintln!("Usage: dropstitch doctor [--workspace-root DIR] [--json]");
+                eprintln!("Usage: contextloom doctor [--workspace-root DIR] [--json]");
                 return Ok(0);
             }
             "--json" => json_out = true,
             "--workspace-root" => {
                 i += 1;
                 let v = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--workspace-root requires a path".to_string())
+                    ContextLoomError::InvalidInput("--workspace-root requires a path".to_string())
                 })?;
                 workspace_root = Some(PathBuf::from(v));
             }
             other => {
-                return Err(DropstitchError::InvalidInput(format!(
+                return Err(ContextLoomError::InvalidInput(format!(
                     "unknown doctor option: {other}"
                 )));
             }
@@ -1460,7 +1460,7 @@ pub fn cli_doctor(args: &[String]) -> Result<i32> {
         info_val
             .get("stats")
             .cloned()
-            .ok_or_else(|| DropstitchError::Broker("missing stats in doctor_info".to_string()))?,
+            .ok_or_else(|| ContextLoomError::Broker("missing stats in doctor_info".to_string()))?,
     )?;
     let indexed_files = info_val
         .get("indexed_files")
@@ -1477,7 +1477,7 @@ pub fn cli_doctor(args: &[String]) -> Result<i32> {
                 SourceConfig::File(f) => {
                     inspect_and_fingerprint_file(&root, None, &f.path, &cfg.files, &cfg.limits, false)
                         .map(|fp| json!({"name": name, "kind": "file", "ok": true, "fingerprint": fp.fingerprint}))
-                        .map_err(|e| DropstitchError::from(e).to_string())
+                        .map_err(|e| ContextLoomError::from(e).to_string())
                 }
                 SourceConfig::Postgres(pg) => {
                     check_postgres_source_health(name, pg, cfg.limits.source_timeout_ms)
@@ -1525,7 +1525,7 @@ pub fn cli_doctor(args: &[String]) -> Result<i32> {
         println!("DuckDB:     {}", stats.db_version);
         println!("Workspace:  {ws}");
         match (&cfg_opt, &config_status) {
-            (Some(_), Ok(())) => println!("Config:     valid (dropstitch.toml)"),
+            (Some(_), Ok(())) => println!("Config:     valid (contextloom.toml)"),
             (None, Ok(())) => println!("Config:     none found (using defaults)"),
             (_, Err(err)) => println!("Config:     INVALID ({err})"),
         }
@@ -1584,17 +1584,17 @@ fn create_unique_demo_dir() -> Result<PathBuf> {
     let base = std::env::temp_dir();
     for attempt in 0..32u32 {
         let candidate = base.join(format!(
-            "dropstitch-demo-{}-{}-{attempt}",
+            "contextloom-demo-{}-{}-{attempt}",
             std::process::id(),
             now_epoch_s()
         ));
         match std::fs::create_dir(&candidate) {
             Ok(()) => return Ok(candidate),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(DropstitchError::Io(e)),
+            Err(e) => return Err(ContextLoomError::Io(e)),
         }
     }
-    Err(DropstitchError::Source(
+    Err(ContextLoomError::Source(
         "failed to create temporary demo directory".to_string(),
     ))
 }

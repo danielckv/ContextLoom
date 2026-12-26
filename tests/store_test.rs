@@ -1,7 +1,7 @@
-use dropstitch::config::{Config, compile_postgres_query};
-use dropstitch::store::Store;
-use dropstitch::types::{
-    ClaimResult, ClaimState, DropstitchError, LimitsConfig, ObserveStatus, SourceKind, SourceMeta,
+use contextloom::config::{Config, compile_postgres_query};
+use contextloom::store::Store;
+use contextloom::types::{
+    ClaimResult, ClaimState, ContextLoomError, LimitsConfig, ObserveStatus, SourceKind, SourceMeta,
     StateMode, StateOutcome, claim_node_id, generate_claim_id, source_node_id,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -264,7 +264,7 @@ fn test_phase1_case02_change_reaches_other_session_via_nested_claim() {
         .unwrap();
     assert_eq!(
         r,
-        StateOutcome::Claims(vec![dropstitch::StateEntry {
+        StateOutcome::Claims(vec![contextloom::StateEntry {
             id: "c1".into(),
             state: ClaimState::Fresh,
             changed: vec![],
@@ -323,7 +323,7 @@ fn test_phase1_case02_change_reaches_other_session_via_nested_claim() {
         .unwrap();
     assert_eq!(
         rc,
-        StateOutcome::Claims(vec![dropstitch::StateEntry {
+        StateOutcome::Claims(vec![contextloom::StateEntry {
             id: "c2".into(),
             state: ClaimState::Stale,
             changed: vec![s1],
@@ -424,7 +424,7 @@ fn test_phase1_case04_changed_before_claim_saved_is_immediately_stale() {
         .unwrap();
     assert_eq!(
         gate,
-        StateOutcome::Claims(vec![dropstitch::StateEntry {
+        StateOutcome::Claims(vec![contextloom::StateEntry {
             id: "c1".into(),
             state: ClaimState::Stale,
             changed: vec![s1],
@@ -516,12 +516,12 @@ fn test_phase1_case05_inferred_suspect_and_declared_wins() {
     assert_eq!(
         res,
         StateOutcome::Claims(vec![
-            dropstitch::StateEntry {
+            contextloom::StateEntry {
                 id: "c_inf".into(),
                 state: ClaimState::Suspect,
                 changed: vec![s1.clone()],
             },
-            dropstitch::StateEntry {
+            contextloom::StateEntry {
                 id: "c_decl".into(),
                 state: ClaimState::Stale,
                 changed: vec![s1],
@@ -557,7 +557,7 @@ fn test_phase1_case06_change_and_change_back_is_fresh() {
         store
             .state_at(ws, StateMode::Gate, "sA", &[], limits.session_ttl_s, now + 1)
             .unwrap(),
-        StateOutcome::Claims(vec![dropstitch::StateEntry {
+        StateOutcome::Claims(vec![contextloom::StateEntry {
             id: "c1".into(),
             state: ClaimState::Stale,
             changed: vec![s1.clone()],
@@ -586,7 +586,7 @@ fn test_phase1_case06_change_and_change_back_is_fresh() {
                 now + 2
             )
             .unwrap(),
-        StateOutcome::Claims(vec![dropstitch::StateEntry {
+        StateOutcome::Claims(vec![contextloom::StateEntry {
             id: "c1".into(),
             state: ClaimState::Fresh,
             changed: vec![],
@@ -919,7 +919,7 @@ fn test_phase1_case09_all_reason_codes() {
     let err = store
         .observe_at(ws, t4, "s:dummy", "fp", Some("sA"), limits.session_ttl_s, None, exp_time)
         .unwrap_err();
-    assert!(matches!(err, DropstitchError::NoSession));
+    assert!(matches!(err, ContextLoomError::NoSession));
 }
 
 #[test]
@@ -980,7 +980,7 @@ fn test_phase1_case10_expired_claim_forgotten_dependents_keep_evidence() {
                 now + 20
             )
             .unwrap(),
-        StateOutcome::Claims(vec![dropstitch::StateEntry {
+        StateOutcome::Claims(vec![contextloom::StateEntry {
             id: "c_child".into(),
             state: ClaimState::Fresh,
             changed: vec![],
@@ -1003,7 +1003,7 @@ fn test_phase1_case10_expired_claim_forgotten_dependents_keep_evidence() {
                 now + 21
             )
             .unwrap(),
-        StateOutcome::Claims(vec![dropstitch::StateEntry {
+        StateOutcome::Claims(vec![contextloom::StateEntry {
             id: "c_child".into(),
             state: ClaimState::Stale,
             changed: vec![s1],
@@ -1043,7 +1043,7 @@ fn test_phase1_case11_missing_source_state_never_fresh() {
                 now + 1
             )
             .unwrap(),
-        StateOutcome::Claims(vec![dropstitch::StateEntry {
+        StateOutcome::Claims(vec![contextloom::StateEntry {
             id: "c1".into(),
             state: ClaimState::Stale,
             changed: vec![s1.clone()],
@@ -1053,7 +1053,7 @@ fn test_phase1_case11_missing_source_state_never_fresh() {
         store
             .state_at(ws, StateMode::Gate, "sA", &[], limits.session_ttl_s, now + 1)
             .unwrap(),
-        StateOutcome::Claims(vec![dropstitch::StateEntry {
+        StateOutcome::Claims(vec![contextloom::StateEntry {
             id: "c1".into(),
             state: ClaimState::Stale,
             changed: vec![s1],
@@ -1157,7 +1157,7 @@ fn test_reread_block_clearing_and_session_ttl_and_replaces() {
         store
             .state_at(ws, StateMode::Recall, "sB", &["c1".into()], limits.session_ttl_s, now + 15)
             .unwrap(),
-        StateOutcome::Claims(vec![dropstitch::StateEntry {
+        StateOutcome::Claims(vec![contextloom::StateEntry {
             id: "c1".into(),
             state: ClaimState::Stale,
             changed: vec![s1.clone()],
@@ -1725,7 +1725,7 @@ impl RefModel {
                     };
                     let (st, changed, unseen) = self.eval_claim(&cid, c, Some(&reads));
                     if st != ClaimState::Fresh && unseen {
-                        out.push(dropstitch::StateEntry {
+                        out.push(contextloom::StateEntry {
                             id: cid,
                             state: st,
                             changed,
@@ -1752,7 +1752,7 @@ impl RefModel {
                         .unwrap()
                         .reads
                         .insert(claim_node_id(&cid), cur_self);
-                    out.push(dropstitch::StateEntry {
+                    out.push(contextloom::StateEntry {
                         id: cid,
                         state: st,
                         changed,
@@ -1918,7 +1918,7 @@ fn test_model_150_seeds_x_40_steps() {
                             let m_res = model.observe(ticket, src_id, fp, use_sess, limits.session_ttl_s, now);
                             match (s_res, m_res) {
                                 (Ok(sv), Ok(mv)) => assert_eq!(sv, mv, "seed={seed} step={step} observe"),
-                                (Err(DropstitchError::NoSession), Err(())) => {}
+                                (Err(ContextLoomError::NoSession), Err(())) => {}
                                 other => panic!("seed={seed} step={step} observe mismatch: {other:?}"),
                             }
                         } else if op < 60 {

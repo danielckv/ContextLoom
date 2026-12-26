@@ -1,7 +1,7 @@
 use crate::broker::{BrokerClient, BrokerContext};
 use crate::config::{Config, EmbedderConfig, FilesConfig, IndexConfig};
 use crate::types::{
-    ClaimBadgeCounts, ComponentSearchHit, DEFAULT_EMBEDDER_NAME, DropstitchError, LimitsConfig,
+    ClaimBadgeCounts, ComponentSearchHit, DEFAULT_EMBEDDER_NAME, ContextLoomError, LimitsConfig,
     ObserveStatus, Result, now_epoch_s, sha256_hex, source_node_id, strip_control_chars,
 };
 use duckdb::{Connection, OptionalExt, params, params_from_iter, types::Value as DuckValue};
@@ -27,7 +27,7 @@ const HTTP_EMBED_BATCH_SIZE: usize = 32;
 const EXCLUDED_DIRS: &[&str] = &[
     ".git",
     "target",
-    ".dropstitch",
+    ".contextloom",
     ".venv",
     "node_modules",
     ".agents",
@@ -153,7 +153,7 @@ pub fn handle_broker_op(
 
 fn handle_index_workspace_op(ctx: &BrokerContext, ws: &str, params: Value) -> Result<Value> {
     let p: IndexWorkspaceParams = serde_json::from_value(params)
-        .map_err(|e| DropstitchError::InvalidInput(format!("invalid params: {e}")))?;
+        .map_err(|e| ContextLoomError::InvalidInput(format!("invalid params: {e}")))?;
     let cfg = effective_settings(ctx);
     let summary = run_index_workspace_with_ctx(
         ctx,
@@ -167,14 +167,14 @@ fn handle_index_workspace_op(ctx: &BrokerContext, ws: &str, params: Value) -> Re
 
 fn handle_index_file_op(ctx: &BrokerContext, ws: &str, params: Value) -> Result<Value> {
     let p: IndexFileParams = serde_json::from_value(params)
-        .map_err(|e| DropstitchError::InvalidInput(format!("invalid params: {e}")))?;
+        .map_err(|e| ContextLoomError::InvalidInput(format!("invalid params: {e}")))?;
     let cfg = effective_settings(ctx);
     run_index_file_with_ctx(ctx, ws, &cfg, &p.path, p.cwd.as_deref())
 }
 
 fn handle_map_components_op(ctx: &BrokerContext, ws: &str, params: Value) -> Result<Value> {
     let p: MapComponentsParams = serde_json::from_value(params)
-        .map_err(|e| DropstitchError::InvalidInput(format!("invalid params: {e}")))?;
+        .map_err(|e| ContextLoomError::InvalidInput(format!("invalid params: {e}")))?;
     let cfg = effective_settings(ctx);
     let limit = p.limit.unwrap_or(DEFAULT_SEARCH_LIMIT).clamp(1, MAX_SEARCH_LIMIT);
     let refresh = p.refresh.unwrap_or(true);
@@ -229,7 +229,7 @@ fn settings_from_config(cfg: Option<&Config>) -> EffectiveSettings {
 }
 
 // =========================================================================
-// CLI Handlers (`dropstitch map` / `dropstitch index`)
+// CLI Handlers (`contextloom map` / `contextloom index`)
 // =========================================================================
 
 pub fn cli_map(args: &[String]) -> Result<i32> {
@@ -247,7 +247,7 @@ pub fn cli_map(args: &[String]) -> Result<i32> {
         match arg {
             "--help" | "-h" => {
                 eprintln!(
-                    "Usage: dropstitch map <query> [--kind K] [--path P] [--limit N] [--no-refresh] [--json]"
+                    "Usage: contextloom map <query> [--kind K] [--path P] [--limit N] [--no-refresh] [--json]"
                 );
                 return Ok(0);
             }
@@ -256,24 +256,24 @@ pub fn cli_map(args: &[String]) -> Result<i32> {
             "--kind" => {
                 i += 1;
                 let val = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--kind requires a value".to_string())
+                    ContextLoomError::InvalidInput("--kind requires a value".to_string())
                 })?;
                 kind = Some(val.clone());
             }
             "--path" | "--path-prefix" => {
                 i += 1;
                 let val = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput(format!("{arg} requires a value"))
+                    ContextLoomError::InvalidInput(format!("{arg} requires a value"))
                 })?;
                 path_prefix = Some(val.clone());
             }
             "--limit" => {
                 i += 1;
                 let val = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--limit requires an integer".to_string())
+                    ContextLoomError::InvalidInput("--limit requires an integer".to_string())
                 })?;
                 let parsed = val.parse::<usize>().map_err(|e| {
-                    DropstitchError::InvalidInput(format!("invalid --limit {val:?}: {e}"))
+                    ContextLoomError::InvalidInput(format!("invalid --limit {val:?}: {e}"))
                 })?;
                 limit = Some(parsed);
             }
@@ -289,12 +289,12 @@ pub fn cli_map(args: &[String]) -> Result<i32> {
             _ if arg.starts_with("--limit=") => {
                 let raw = &arg["--limit=".len()..];
                 let parsed = raw.parse::<usize>().map_err(|e| {
-                    DropstitchError::InvalidInput(format!("invalid --limit {raw:?}: {e}"))
+                    ContextLoomError::InvalidInput(format!("invalid --limit {raw:?}: {e}"))
                 })?;
                 limit = Some(parsed);
             }
             _ if arg.starts_with('-') => {
-                return Err(DropstitchError::InvalidInput(format!(
+                return Err(ContextLoomError::InvalidInput(format!(
                     "unknown map option: {arg}"
                 )));
             }
@@ -307,8 +307,8 @@ pub fn cli_map(args: &[String]) -> Result<i32> {
     }
 
     if !has_explicit_query && kind.is_none() && path_prefix.is_none() {
-        return Err(DropstitchError::InvalidInput(
-            "usage: dropstitch map <query> [--kind K] [--path P] [--limit N] [--no-refresh] [--json]"
+        return Err(ContextLoomError::InvalidInput(
+            "usage: contextloom map <query> [--kind K] [--path P] [--limit N] [--no-refresh] [--json]"
                 .to_string(),
         ));
     }
@@ -346,7 +346,7 @@ pub fn cli_index(args: &[String]) -> Result<i32> {
         let arg = args[i].as_str();
         match arg {
             "--help" | "-h" => {
-                eprintln!("Usage: dropstitch index [--force] [--path P]... [--json]");
+                eprintln!("Usage: contextloom index [--force] [--path P]... [--json]");
                 return Ok(0);
             }
             "--force" => force = true,
@@ -354,7 +354,7 @@ pub fn cli_index(args: &[String]) -> Result<i32> {
             "--path" => {
                 i += 1;
                 let val = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--path requires a path".to_string())
+                    ContextLoomError::InvalidInput("--path requires a path".to_string())
                 })?;
                 paths.push(val.clone());
             }
@@ -362,7 +362,7 @@ pub fn cli_index(args: &[String]) -> Result<i32> {
                 paths.push(arg["--path=".len()..].to_string());
             }
             _ if arg.starts_with('-') => {
-                return Err(DropstitchError::InvalidInput(format!(
+                return Err(ContextLoomError::InvalidInput(format!(
                     "unknown index option: {arg}"
                 )));
             }
@@ -504,7 +504,7 @@ fn run_index_workspace_with_ctx(
         let store = ctx
             .store
             .lock()
-            .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))?;
+            .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))?;
         let total_components = count_workspace_components(store.conn(), ws)?;
         return Ok(IndexSummary {
             indexed_files: 0,
@@ -524,7 +524,7 @@ fn run_index_workspace_with_ctx(
         let mut store = ctx
             .store
             .lock()
-            .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))?;
+            .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))?;
         let pre_ticket = store.issue_ticket(ws)?;
         let dim_recreated = ensure_components_dim(store.conn_mut(), target_dim)?;
         let prev_meta = load_index_meta(store.conn(), ws)?;
@@ -554,7 +554,7 @@ fn run_index_workspace_with_ctx(
     let mut store = ctx
         .store
         .lock()
-        .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))?;
+        .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))?;
     let now = now_epoch_s();
     let total_components = apply_index_plan(
         store.conn_mut(),
@@ -688,7 +688,7 @@ fn run_index_file_with_ctx(
         let mut store = ctx
             .store
             .lock()
-            .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))?;
+            .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))?;
         store.issue_ticket(ws)?
     };
 
@@ -707,7 +707,7 @@ fn run_index_file_with_ctx(
                 let mut store = ctx
                     .store
                     .lock()
-                    .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))?;
+                    .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))?;
                 let removed = remove_single_file(
                     store.conn_mut(),
                     ws,
@@ -729,7 +729,7 @@ fn run_index_file_with_ctx(
                 let mut store = ctx
                     .store
                     .lock()
-                    .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))?;
+                    .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))?;
                 let _ = remove_single_file(
                     store.conn_mut(),
                     ws,
@@ -749,7 +749,7 @@ fn run_index_file_with_ctx(
                 let mut store = ctx
                     .store
                     .lock()
-                    .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))?;
+                    .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))?;
                 let _ = remove_single_file(
                     store.conn_mut(),
                     ws,
@@ -769,7 +769,7 @@ fn run_index_file_with_ctx(
                 let mut store = ctx
                     .store
                     .lock()
-                    .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))?;
+                    .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))?;
                 let _ = ensure_components_dim(store.conn_mut(), settings.index.dim)?;
                 load_single_cached_sha(store.conn(), ws, &candidate.rel_path)?
             };
@@ -778,7 +778,7 @@ fn run_index_file_with_ctx(
                 let mut store = ctx
                     .store
                     .lock()
-                    .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))?;
+                    .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))?;
                 update_cached_file_stat(
                     store.conn_mut(),
                     ws,
@@ -803,7 +803,7 @@ fn run_index_file_with_ctx(
             let mut store = ctx
                 .store
                 .lock()
-                .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))?;
+                .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))?;
             let now = now_epoch_s();
             let update = PreparedFileUpdate {
                 file_path: candidate.rel_path.clone(),
@@ -862,7 +862,7 @@ fn run_map_components_with_ctx(
     let store = ctx
         .store
         .lock()
-        .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))?;
+        .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))?;
     query_components_with_vec(
         store.conn(),
         ws,
@@ -895,7 +895,7 @@ enum SingleFileStatus {
 
 fn canonicalize_root(workspace_root: &Path) -> Result<PathBuf> {
     fs::canonicalize(workspace_root).map_err(|e| {
-        DropstitchError::InvalidInput(format!(
+        ContextLoomError::InvalidInput(format!(
             "cannot canonicalize workspace root {}: {e}",
             workspace_root.display()
         ))
@@ -1043,7 +1043,7 @@ fn glob_to_regex(glob: &str) -> Result<Regex> {
     }
     re.push('$');
     Regex::new(&re)
-        .map_err(|e| DropstitchError::Config(format!("invalid exclude glob {glob:?}: {e}")))
+        .map_err(|e| ContextLoomError::Config(format!("invalid exclude glob {glob:?}: {e}")))
 }
 
 struct GitignoreRule {
@@ -2389,8 +2389,8 @@ fn vec_to_duck_array(vec: &[f32]) -> DuckValue {
     DuckValue::Array(vec.iter().map(|&f| DuckValue::Float(f)).collect())
 }
 
-fn map_duckdb_err(e: duckdb::Error) -> DropstitchError {
-    DropstitchError::Store(e.to_string())
+fn map_duckdb_err(e: duckdb::Error) -> ContextLoomError {
+    ContextLoomError::Store(e.to_string())
 }
 
 // =========================================================================
@@ -2498,7 +2498,7 @@ fn embed_query_text(query: &str, index_cfg: &IndexConfig) -> Result<(Vec<f32>, S
             Ok(_) if index_cfg.embedder.fallback_to_builtin => {}
             Err(_) if index_cfg.embedder.fallback_to_builtin => {}
             Ok(_) => {
-                return Err(DropstitchError::Source(
+                return Err(ContextLoomError::Source(
                     "http embedder returned empty embedding list".to_string(),
                 ));
             }
@@ -2542,7 +2542,7 @@ fn embed_component_inputs(
             Ok(_) if index_cfg.embedder.fallback_to_builtin => {}
             Err(_) if index_cfg.embedder.fallback_to_builtin => {}
             Ok(vecs) => {
-                return Err(DropstitchError::Source(format!(
+                return Err(ContextLoomError::Source(format!(
                     "http embedder returned {} embeddings for {} inputs",
                     vecs.len(),
                     inputs.len()
@@ -2580,7 +2580,7 @@ fn call_http_embeddings(
     });
 
     let raw_endpoint = cfg.endpoint.as_deref().ok_or_else(|| {
-        DropstitchError::Config("index.embedder.endpoint is missing".to_string())
+        ContextLoomError::Config("index.embedder.endpoint is missing".to_string())
     })?;
     let endpoint = normalize_embeddings_endpoint(raw_endpoint);
 
@@ -2613,20 +2613,20 @@ fn call_http_embeddings(
         }
 
         let mut resp = req.send_json(&body).map_err(|e| {
-            DropstitchError::Source(format!("http embedder request failed: {e}"))
+            ContextLoomError::Source(format!("http embedder request failed: {e}"))
         })?;
         let parsed: Value = resp.body_mut().read_json().map_err(|e| {
-            DropstitchError::Source(format!("http embedder invalid JSON response: {e}"))
+            ContextLoomError::Source(format!("http embedder invalid JSON response: {e}"))
         })?;
 
         let items = parsed
             .get("data")
             .and_then(Value::as_array)
             .ok_or_else(|| {
-                DropstitchError::Source("http embedder response missing `data` array".to_string())
+                ContextLoomError::Source("http embedder response missing `data` array".to_string())
             })?;
         if items.len() != chunk.len() {
-            return Err(DropstitchError::Source(format!(
+            return Err(ContextLoomError::Source(format!(
                 "http embedder batch size mismatch: expected {}, got {}",
                 chunk.len(),
                 items.len()
@@ -2644,10 +2644,10 @@ fn call_http_embeddings(
                 .get("embedding")
                 .and_then(Value::as_array)
                 .ok_or_else(|| {
-                    DropstitchError::Source("http embedder item missing `embedding`".to_string())
+                    ContextLoomError::Source("http embedder item missing `embedding`".to_string())
                 })?;
             if raw_emb.len() != expected_dim {
-                return Err(DropstitchError::Source(format!(
+                return Err(ContextLoomError::Source(format!(
                     "http embedder dim mismatch: expected {expected_dim}, got {}",
                     raw_emb.len()
                 )));
@@ -2655,12 +2655,12 @@ fn call_http_embeddings(
             let mut acc = Vec::with_capacity(expected_dim);
             for val in raw_emb {
                 let Some(f) = val.as_f64() else {
-                    return Err(DropstitchError::Source(
+                    return Err(ContextLoomError::Source(
                         "http embedder returned non-numeric value".to_string(),
                     ));
                 };
                 if !f.is_finite() {
-                    return Err(DropstitchError::Source(
+                    return Err(ContextLoomError::Source(
                         "http embedder returned non-finite value".to_string(),
                     ));
                 }

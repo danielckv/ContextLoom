@@ -1,5 +1,5 @@
 [package]
-name = "dropstitch"
+name = "contextloom"
 version = "0.1.0"
 edition = "2024"
 description = "Shared memory for AI agents that marks conclusions stale when underlying rows or files change"
@@ -32,3 +32,8 @@ tempfile = "3"
 
 [profile.dev.package.libduckdb-sys]
 opt-level = 2
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-v{ version }-{ target }.tar.gz"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"

@@ -1,6 +1,6 @@
 # Vectorized Component Map
 
-Dropstitch includes a codebase component map stored directly inside `.dropstitch/dropstitch.duckdb` alongside source-lineage tables ([src/mapper.rs](../../src/mapper.rs), [src/store.rs](../../src/store.rs)). Placing symbols, embeddings, and claim basis rows in one database lets agents locate relevant modules and immediately see whether existing claims on those files are `fresh`, `stale`, or `suspect`.
+ContextLoom includes a codebase component map stored directly inside `.contextloom/contextloom.duckdb` alongside source-lineage tables ([src/mapper.rs](../../src/mapper.rs), [src/store.rs](../../src/store.rs)). Placing symbols, embeddings, and claim basis rows in one database lets agents locate relevant modules and immediately see whether existing claims on those files are `fresh`, `stale`, or `suspect`.
 
 ## Multi-Language Structural Symbol Extraction
 
@@ -26,7 +26,7 @@ Each extracted component gets:
 
 Indexing skips:
 
-- Hard-excluded directories: `.git`, `target`, `.dropstitch`, `.venv`, `node_modules`, and repository-excluded local agent directories.
+- Hard-excluded directories: `.git`, `target`, `.contextloom`, `.venv`, `node_modules`, and repository-excluded local agent directories.
 - Hard-excluded filenames: `.env*`, `*.pem`, `*.key`, and local agent-instruction/planning files excluded from tracking.
 - Binary files: known binary extensions (`.duckdb`, `.wal`, `.db`, `.sqlite*`, images, archives, object files, executables) as well as any file containing null bytes or invalid UTF-8.
 - Symlinks (including directories and files), files exceeding `limits.max_file_bytes` (`5 MiB` default), gitignored files (unless `files.allow_gitignored = true`), and paths matching `[index].exclude` or `[files].deny_paths`.
@@ -35,7 +35,7 @@ Indexing skips:
 
 ### Offline Default: `builtin-hash-v1`
 
-Out of the box, Dropstitch embeds every component and query locally in `FLOAT[256]` (`index.dim = 256` default, configurable `1..=4096`) with zero downloads or external processes:
+Out of the box, ContextLoom embeds every component and query locally in `FLOAT[256]` (`index.dim = 256` default, configurable `1..=4096`) with zero downloads or external processes:
 
 1. Weighted field projection into `acc[dim]` using signed FNV-1a / SplitMix64 hashing:
    - `symbol_name`: weight `3.0`
@@ -50,13 +50,13 @@ Out of the box, Dropstitch embeds every component and query locally in `FLOAT[25
 
 ### Optional Local HTTP Embedder (`kind = "http"`)
 
-When `[index.embedder]` sets `kind = "http"`, Dropstitch sends OpenAI-compatible `POST /v1/embeddings` requests in batches of `32` (`HTTP_EMBED_BATCH_SIZE = 32`) outside the DuckDB lock, verifies finite floats and exact `index.dim` length, and L2-normalizes each returned vector. If `fallback_to_builtin = true` (default), connection errors, timeouts, or mismatched dimensions fall back transparently to `builtin-hash-v1`.
+When `[index.embedder]` sets `kind = "http"`, ContextLoom sends OpenAI-compatible `POST /v1/embeddings` requests in batches of `32` (`HTTP_EMBED_BATCH_SIZE = 32`) outside the DuckDB lock, verifies finite floats and exact `index.dim` length, and L2-normalizes each returned vector. If `fallback_to_builtin = true` (default), connection errors, timeouts, or mismatched dimensions fall back transparently to `builtin-hash-v1`.
 
 Changing `index.dim` or switching embedders automatically drops/recreates `components` (`ensure_components_dim`) and forces a clean workspace re-index.
 
 ## Hybrid Ranking Formula
 
-`map_components` and `dropstitch map` execute one DuckDB SQL query combining vector cosine similarity and lexical signal:
+`map_components` and `contextloom map` execute one DuckDB SQL query combining vector cosine similarity and lexical signal:
 
 ```text
 score = 0.65 * cos_sim + 0.35 * lex_score
@@ -68,7 +68,7 @@ score = 0.65 * cos_sim + 0.35 * lex_score
 
 ## Automatic `SHA-256` Refresh and Lineage Sync
 
-- **Pre-query refresh:** By default (`refresh = true` on `map_components`, omitted `--no-refresh` on `dropstitch map`), Dropstitch performs an incremental scan before running the search query.
+- **Pre-query refresh:** By default (`refresh = true` on `map_components`, omitted `--no-refresh` on `contextloom map`), ContextLoom performs an incremental scan before running the search query.
 - **Fast stat + hash diff:** Files whose `(mtime_ns, byte_size)` match `component_files` are skipped immediately. Modified stats trigger a `SHA-256` read; if the digest still matches, only metadata stats update. Changed files are parsed and embedded outside the DuckDB mutex, then committed atomically alongside deleted-file cleanup.
 - **Hook incremental updates:** `PostToolUse` / `tool_result` hooks on `Write`/`Edit` call `index_file` for the modified path.
 - **Tracked `s:*` node sync:** When indexing detects a changed `SHA-256` for a file already tracked in `nodes_now`, `sync_tracked_file_node_tx` updates `nodes_now` (honoring `ticket <= applied_seq`) and records a `'changed'` event without touching any active `session_reads`. Any session relying on old claims over that file will therefore still detect the change on its next gate check.

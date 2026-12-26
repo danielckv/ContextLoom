@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (for example v0.1.0)"
+        required: true
+        default: "v0.1.0"
+        type: string
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-14
+            smoke: true
+          - target: x86_64-apple-darwin
+            os: macos-14
+            smoke: false
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-24.04
+            smoke: true
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+            smoke: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            TAG="${{ github.event.release.tag_name }}"
+          else
+            TAG="${{ inputs.tag }}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build release binary
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Strip release binary
+        run: strip "target/${{ matrix.target }}/release/contextloom"
+
+      - name: Smoke test binary
+        if: matrix.smoke
+        run: |
+          "target/${{ matrix.target }}/release/contextloom" --version
+          "target/${{ matrix.target }}/release/contextloom" demo
+
+      - name: Package release archive
+        run: |
+          ./scripts/package-release.sh \
+            --binary "target/${{ matrix.target }}/release/contextloom" \
+            --version "${{ steps.tag.outputs.tag }}" \
+            --target "${{ matrix.target }}" \
+            --out-dir dist \
+            --repo "${{ github.repository }}"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish release assets
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: incoming
+
+      - name: Merge release files and checksums
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            TAG="${{ github.event.release.tag_name }}"
+          else
+            TAG="${{ inputs.tag }}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          mkdir -p release-assets
+          cp incoming/dist-*/*.tar.gz release-assets/
+          cp incoming/dist-aarch64-apple-darwin/install.sh release-assets/install.sh
+          chmod 0755 release-assets/install.sh
+          cat incoming/dist-*/SHA256SUMS | sort -u -k2,2 > release-assets/SHA256SUMS
+
+      - name: Ensure release and upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --generate-notes --title "ContextLoom $TAG"
+          fi
+          gh release upload "$TAG" \
+            release-assets/*.tar.gz \
+            release-assets/SHA256SUMS \
+            release-assets/install.sh \
+            --clobber

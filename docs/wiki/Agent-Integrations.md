@@ -1,8 +1,8 @@
 # Agent Integrations
 
-Dropstitch ships thin plugin adapters for Claude Code (`plugins/claude`), Antigravity CLI (`plugins/agy`), and oh-my-pi (`plugins/omp`). Each integration pairs the stdio MCP server (`dropstitch mcp`) with hook scripts (`dropstitch hook ...`) and a skill guide (`SKILL.md`).
+ContextLoom ships thin plugin adapters for Claude Code (`plugins/claude`), Antigravity CLI (`plugins/agy`), and oh-my-pi (`plugins/omp`). Each integration pairs the stdio MCP server (`contextloom mcp`) with hook scripts (`contextloom hook ...`) and a skill guide (`SKILL.md`).
 
-Ensure `dropstitch` is built and available on `PATH` and `dropstitch.toml` exists in the workspace before enabling any plugin.
+Ensure `contextloom` is built and available on `PATH` and `contextloom.toml` exists in the workspace before enabling any plugin.
 
 ## Plugin Configurations
 
@@ -10,10 +10,10 @@ Ensure `dropstitch` is built and available on `PATH` and `dropstitch.toml` exist
 
 Plugin package layout ([plugins/claude/README.md](../../plugins/claude/README.md)):
 
-- `.claude-plugin/plugin.json`: Plugin manifest (`name: "dropstitch"`, `author`, `license: "MIT"`).
-- `.mcp.json`: Registers server `ds` running `dropstitch mcp`.
-- `hooks/hooks.json`: Registers `SessionStart`, `PreToolUse` (`Bash|Write|Edit|mcp__.*`), and `PostToolUse` (`Read|Write|Edit`), all calling `dropstitch hook claude` with `timeout: 5`.
-- `skills/dropstitch/SKILL.md`: Agent usage rules.
+- `.claude-plugin/plugin.json`: Plugin manifest (`name: "contextloom"`, `author`, `license: "MIT"`).
+- `.mcp.json`: Registers server `cl` running `contextloom mcp`.
+- `hooks/hooks.json`: Registers `SessionStart`, `PreToolUse` (`Bash|Write|Edit|mcp__.*`), and `PostToolUse` (`Read|Write|Edit`), all calling `contextloom hook claude` with `timeout: 5`.
+- `skills/contextloom/SKILL.md`: Agent usage rules.
 
 Launch Claude Code with the local plugin directory or validate strictly:
 
@@ -32,12 +32,12 @@ Observed runtime notes ([docs/VERIFIED.md](../VERIFIED.md)):
 
 Plugin package layout ([plugins/agy/README.md](../../plugins/agy/README.md)):
 
-- `plugin.json`: Plugin manifest (`name: "dropstitch"`, `author`, `license: "MIT"`).
-- `mcp_config.json`: Registers server `ds` running `dropstitch mcp`.
-- `hooks.json`: Registers `SessionStart` (`{"command": "dropstitch hook agy", "timeout": 5}`), `PreToolUse` (`run_command|write_file|edit_file|call_mcp_tool|mcp_.*`), and `PostToolUse` (`read_file|write_file|edit_file`).
-- `skills/dropstitch/SKILL.md`: Agent usage rules.
+- `plugin.json`: Plugin manifest (`name: "contextloom"`, `author`, `license: "MIT"`).
+- `mcp_config.json`: Registers server `cl` running `contextloom mcp`.
+- `hooks.json`: Registers `SessionStart` (`{"command": "contextloom hook agy", "timeout": 5}`), `PreToolUse` (`run_command|write_file|edit_file|call_mcp_tool|mcp_.*`), and `PostToolUse` (`read_file|write_file|edit_file`).
+- `skills/contextloom/SKILL.md`: Agent usage rules.
 
-Validate strictly with `dropstitch` on `PATH`:
+Validate strictly with `contextloom` on `PATH`:
 
 ```sh
 agy plugin validate --strict ./plugins/agy
@@ -55,9 +55,9 @@ Observed runtime notes ([src/hooks.rs](../../src/hooks.rs), [docs/VERIFIED.md](.
 Extension package layout ([plugins/omp/README.md](../../plugins/omp/README.md)):
 
 - `package.json`: Declares `omp.extensions: ["./src/index.ts"]` and `omp.skills: ["./skills"]`.
-- `.mcp.json`: Registers server `ds` running `dropstitch mcp`.
-- `src/index.ts`: Subscribes to `before_agent_start`, `tool_call`, and `tool_result`, forwarding `{ event, sessionId, cwd }` JSON over stdin to `dropstitch hook omp EVENT_NAME`.
-- `skills/dropstitch/SKILL.md`: Agent usage rules.
+- `.mcp.json`: Registers server `cl` running `contextloom mcp`.
+- `src/index.ts`: Subscribes to `before_agent_start`, `tool_call`, and `tool_result`, forwarding `{ event, sessionId, cwd }` JSON over stdin to `contextloom hook omp EVENT_NAME`.
+- `skills/contextloom/SKILL.md`: Agent usage rules.
 
 Load the extension directly or verify the TypeScript module export:
 
@@ -75,18 +75,18 @@ Observed runtime notes ([src/hooks.rs](../../src/hooks.rs), [plugins/omp/src/ind
 
 ## Hook Fast-Path Filtering
 
-Every `dropstitch hook` call runs pre-socket checks before opening `.dropstitch/sock` or spawning the broker ([src/hooks.rs](../../src/hooks.rs)):
+Every `contextloom hook` call runs pre-socket checks before opening `.contextloom/sock` or spawning the broker ([src/hooks.rs](../../src/hooks.rs)):
 
 1. Parse stdin JSON (exits with `{}` on invalid or unexpected payloads).
-2. Discover `dropstitch.toml` from `cwd` (exits with `{}` if missing).
+2. Discover `contextloom.toml` from `cwd` (exits with `{}` if missing).
 3. For `PreToolUse` / `tool_call`:
-   - Exempt Dropstitch's own MCP tool names (`mcp__ds__*`, `mcp__plugin_dropstitch_ds__*`, `mcp_ds_*`, `mcp_dropstitch_ds_*`, etc.) so agents can always call `why`, `recall`, `check`, `read_source`, `claim`, `retract`, `index_workspace`, and `map_components` even when blocked.
+   - Exempt ContextLoom's own MCP tool names (`mcp__cl__*`, `mcp__plugin_contextloom_cl__*`, `mcp_cl_*`, `mcp_contextloom_cl_*`, etc.) so agents can always call `why`, `recall`, `check`, `read_source`, `claim`, `retract`, `index_workspace`, and `map_components` even when blocked.
    - Exit with `{}` unless the tool matches `[gate.guard]` or the command matches `[gate.guard_command]`.
 4. For `PostToolUse` / `tool_result`: exit with `{}` unless the call is a successful file read, write, or edit with at least one path.
 
-## MCP Tools Reference (`dropstitch mcp`)
+## MCP Tools Reference (`contextloom mcp`)
 
-Start options: `dropstitch mcp [--workspace-root DIR] [--db-path FILE] [--workspace NAME]`. The server speaks JSON-RPC 2.0 strictly over stdio using `rmcp 3.17.0`.
+Start options: `contextloom mcp [--workspace-root DIR] [--db-path FILE] [--workspace NAME]`. The server speaks JSON-RPC 2.0 strictly over stdio using `rmcp 3.17.0`.
 
 | Tool | Required Args | Optional Args | Purpose & Behavior |
 | :--- | :--- | :--- | :--- |
@@ -106,8 +106,8 @@ When an agent is blocked by a `PreToolUse` or `tool_call` hook, follow this reco
 ```mermaid
 sequenceDiagram
     participant Agent as "Agent Session"
-    participant Hook as "dropstitch hook"
-    participant MCP as "dropstitch mcp"
+    participant Hook as "contextloom hook"
+    participant MCP as "contextloom mcp"
     participant Src as "Repo File / Postgres"
     Agent->>Hook: "Guarded tool call (Write / Bash / mcp__*)"
     Hook-->>Agent: "deny: stale claim c:OLD_ID (changed: src/app.rs)"

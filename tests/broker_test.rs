@@ -1,23 +1,23 @@
-use dropstitch::broker::{BrokerClient, BrokerPaths};
-use dropstitch::store::Store;
-use dropstitch::types::{LimitsConfig, MAX_UNIX_SOCK_PATH_BYTES, ObserveStatus, SourceKind, SourceMeta, source_node_id};
+use contextloom::broker::{BrokerClient, BrokerPaths};
+use contextloom::store::Store;
+use contextloom::types::{LimitsConfig, MAX_UNIX_SOCK_PATH_BYTES, ObserveStatus, SourceKind, SourceMeta, source_node_id};
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
-const BIN_PATH: &str = env!("CARGO_BIN_EXE_dropstitch");
+const BIN_PATH: &str = env!("CARGO_BIN_EXE_contextloom");
 
 /// Child worker entrypoint spawned 50x concurrently by `test_broker_50_concurrent_processes`.
 /// Returns immediately as a no-op during normal `cargo test` execution.
 #[test]
 fn stress_worker_entry() {
-    let Ok(dir) = std::env::var("DROPSTITCH_STRESS_DIR") else {
+    let Ok(dir) = std::env::var("CONTEXTLOOM_STRESS_DIR") else {
         return;
     };
-    let idx: usize = std::env::var("DROPSTITCH_STRESS_IDX")
-        .expect("missing DROPSTITCH_STRESS_IDX")
+    let idx: usize = std::env::var("CONTEXTLOOM_STRESS_IDX")
+        .expect("missing CONTEXTLOOM_STRESS_IDX")
         .parse()
         .expect("invalid idx");
     let root = PathBuf::from(dir);
@@ -74,8 +74,8 @@ fn test_broker_50_concurrent_processes_persist_all_writes() {
             .arg("--exact")
             .arg("stress_worker_entry")
             .arg("--nocapture")
-            .env("DROPSTITCH_STRESS_DIR", dir.path())
-            .env("DROPSTITCH_STRESS_IDX", idx.to_string())
+            .env("CONTEXTLOOM_STRESS_DIR", dir.path())
+            .env("CONTEXTLOOM_STRESS_IDX", idx.to_string())
             .spawn()
             .expect("failed to spawn child test process");
         children.push(child);
@@ -114,7 +114,7 @@ fn test_broker_long_path_uses_tmp_sock_and_addr_file() {
         .join("very-long-nested-directory-segment-gamma");
     fs::create_dir_all(&nested).unwrap();
 
-    let local_sock = nested.join(".dropstitch").join("sock");
+    let local_sock = nested.join(".contextloom").join("sock");
     assert!(
         local_sock.as_os_str().as_encoded_bytes().len() > MAX_UNIX_SOCK_PATH_BYTES,
         "test fixture path must exceed 98 bytes"
@@ -126,7 +126,7 @@ fn test_broker_long_path_uses_tmp_sock_and_addr_file() {
         paths
             .sock_path
             .to_string_lossy()
-            .starts_with("/tmp/dropstitch-")
+            .starts_with("/tmp/contextloom-")
     );
     assert!(paths.sock_path.as_os_str().as_encoded_bytes().len() <= MAX_UNIX_SOCK_PATH_BYTES);
 
@@ -137,7 +137,8 @@ fn test_broker_long_path_uses_tmp_sock_and_addr_file() {
     assert!(paths.sock_path.exists());
 
     client.shutdown().unwrap();
-    wait_until(Duration::from_secs(5), || !paths.sock_path.exists());
+    wait_until(Duration::from_secs(5), || !paths.pid_path.exists());
+    assert!(!paths.sock_path.exists());
     assert!(!paths.sock_addr_path.exists());
 }
 
@@ -149,7 +150,7 @@ fn test_broker_idle_timeout_prunes_and_checkpoints() {
     // Pre-populate DB with 1 expired claim and 1 active claim before starting the 1s idle broker
     {
         let mut store = Store::open(&paths.db_path).unwrap();
-        let now = dropstitch::types::now_epoch_s();
+        let now = contextloom::types::now_epoch_s();
         let past = now - 500;
         let mut short_limits = LimitsConfig::default();
         short_limits.claim_ttl_s = 10;
@@ -207,7 +208,7 @@ fn test_broker_idle_timeout_prunes_and_checkpoints() {
 
     // Open DB directly and confirm expired_c was pruned while live_c persisted cleanly via CHECKPOINT
     let store = Store::open(&paths.db_path).unwrap();
-    let stats = store.health_stats("idlews", dropstitch::types::now_epoch_s()).unwrap();
+    let stats = store.health_stats("idlews", contextloom::types::now_epoch_s()).unwrap();
     assert_eq!(stats.total_claims, 1);
     assert_eq!(stats.active_claims, 1);
 }

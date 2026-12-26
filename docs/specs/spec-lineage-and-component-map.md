@@ -22,8 +22,8 @@ touched_paths:
 ## 1. Contract Overview & Invariants
 
 - **Target Interface:**
-  - **CLI (`src/main.rs`):** `dropstitch <broker|mcp|hook|map|index|why|watch|demo|doctor|--version|--help> [args...]` ([src/main.rs#L18-L49](../../src/main.rs#L18-L49)).
-  - **Broker Wire Protocol (`src/broker.rs`):** NDJSON v1 over `.dropstitch/sock` (24 ops: 15 built-ins + `shutdown` + 5 `gate` ops + 3 `mapper` ops).
+  - **CLI (`src/main.rs`):** `contextloom <broker|mcp|hook|map|index|why|watch|demo|doctor|--version|--help> [args...]` ([src/main.rs#L18-L49](../../src/main.rs#L18-L49)).
+  - **Broker Wire Protocol (`src/broker.rs`):** NDJSON v1 over `.contextloom/sock` (24 ops: 15 built-ins + `shutdown` + 5 `gate` ops + 3 `mapper` ops).
   - **Stdio MCP Server (`src/mcp.rs`):** `rmcp 3.17.0` `transport-io` exposing 8 tools (`read_source`, `claim`, `recall`, `why`, `check`, `retract`, `index_workspace`, `map_components`) with JSON-RPC 2.0 strictly on `stdout`.
   - **Hook Adapters (`src/hooks.rs`):** `claude`, `agy`, and `omp` adapters with pre-socket config/guard fast-path filtering and §9 sanitization.
   - **Rust Library (`src/lib.rs`):** `Config`, `Store`, `BrokerServer`, `BrokerClient`, and domain modules (`sources`, `gate`, `mapper`, `mcp`, `hooks`).
@@ -32,7 +32,7 @@ touched_paths:
   - `Store::open_session_at` updates `tool`, `cwd`, and `expires_at` while preserving active `session_reads`, or purges stale reads if `expires_at <= now_epoch` ([src/store.rs#L199-L225](../../src/store.rs#L199-L225)).
   - `Store::retract_at` returns `Ok(false)` when `claim_id` is absent ([src/store.rs#L1080-L1090](../../src/store.rs#L1080-L1090)).
 - **Ordering Guarantee:** Monotonic per-workspace `meta.seq` (`next_seq_tx`, [src/store.rs#L1722-L1731](../../src/store.rs#L1722-L1731)) orders tickets, node updates, and event log entries; overlapping stale reads (`ticket <= applied_seq` with changed fingerprint) return `ObserveStatus::Retry` ([src/store.rs#L329-L333](../../src/store.rs#L329-L333)). Each Unix stream processes NDJSON frames sequentially.
-- **Authentication / AuthZ Scope:** Workspace isolation is enforced via `WHERE workspace = ?`; `workspace` MUST come from `dropstitch.toml` (`^[a-z0-9-]{1,40}$`). Secrets (`dsn_env`, `api_key_env`) MUST be environment variable names only. File locators MUST stay inside canonical `workspace_root` (`{"kind":"file","path":"<repo_rel_posix>"}`, rejecting symlinks escaping root, `.env*`, `*.pem`, `*.key`, `files.deny_paths`, and gitignored files unless explicitly allowed).
+- **Authentication / AuthZ Scope:** Workspace isolation is enforced via `WHERE workspace = ?`; `workspace` MUST come from `contextloom.toml` (`^[a-z0-9-]{1,40}$`). Secrets (`dsn_env`, `api_key_env`) MUST be environment variable names only. File locators MUST stay inside canonical `workspace_root` (`{"kind":"file","path":"<repo_rel_posix>"}`, rejecting symlinks escaping root, `.env*`, `*.pem`, `*.key`, `files.deny_paths`, and gitignored files unless explicitly allowed).
 
 ## 2. Schemas, Signatures & Wire Contracts
 
@@ -434,7 +434,7 @@ CREATE TABLE IF NOT EXISTS component_index_meta (
 
 ## 3. Parameter & Field Validation Rules
 
-### Configuration (`dropstitch.toml`, [src/config.rs](../../src/config.rs#L178-L390))
+### Configuration (`contextloom.toml`, [src/config.rs](../../src/config.rs#L178-L390))
 
 | Field / Flag | Type | Required | Default | Validation Constraints & Bounds |
 | :--- | :--- | :--- | :--- | :--- |
@@ -473,22 +473,22 @@ CREATE TABLE IF NOT EXISTS component_index_meta (
 
 ### CLI Commands (`src/main.rs`, `src/gate.rs`, `src/mapper.rs`, `src/mcp.rs`, `src/hooks.rs`)
 
-- `dropstitch broker [--workspace-root DIR] [--db-path FILE] [--workspace NAME] [--idle-timeout SECS]` ([src/main.rs#L51-L109](../../src/main.rs#L51-L109))
-- `dropstitch mcp [--workspace-root DIR] [--db-path FILE] [--workspace NAME]` ([src/mcp.rs#L20-L79](../../src/mcp.rs#L20-L79))
-- `dropstitch hook <claude|agy|omp> [args...]` (`omp` accepts `[event] [--event E] [--session SID] [--tool T] [--command CMD] [--path P]... [--cwd DIR]`) ([src/hooks.rs#L68-L138](../../src/hooks.rs#L68-L138))
-- `dropstitch map <query> [--kind K] [--path P] [--limit N] [--no-refresh] [--json]` ([src/mapper.rs#L235-L337](../../src/mapper.rs#L235-L337))
-- `dropstitch index [--force] [--path P]... [--json]` ([src/mapper.rs#L339-L396](../../src/mapper.rs#L339-L396))
-- `dropstitch why <claim_id> [--workspace-root DIR] [--json]` ([src/gate.rs#L1013-L1102](../../src/gate.rs#L1013-L1102))
-- `dropstitch watch [--interval SECS] [--once] [--max-ticks N] [--workspace-root DIR] [--json]` ([src/gate.rs#L1104-L1226](../../src/gate.rs#L1104-L1226))
-- `dropstitch demo [--postgres] [--dsn DSN] [--json]` ([src/gate.rs#L1228-L1407](../../src/gate.rs#L1228-L1407))
-- `dropstitch doctor [--workspace-root DIR] [--json]` ([src/gate.rs#L1409-L1570](../../src/gate.rs#L1409-L1570))
+- `contextloom broker [--workspace-root DIR] [--db-path FILE] [--workspace NAME] [--idle-timeout SECS]` ([src/main.rs#L51-L109](../../src/main.rs#L51-L109))
+- `contextloom mcp [--workspace-root DIR] [--db-path FILE] [--workspace NAME]` ([src/mcp.rs#L20-L79](../../src/mcp.rs#L20-L79))
+- `contextloom hook <claude|agy|omp> [args...]` (`omp` accepts `[event] [--event E] [--session SID] [--tool T] [--command CMD] [--path P]... [--cwd DIR]`) ([src/hooks.rs#L68-L138](../../src/hooks.rs#L68-L138))
+- `contextloom map <query> [--kind K] [--path P] [--limit N] [--no-refresh] [--json]` ([src/mapper.rs#L235-L337](../../src/mapper.rs#L235-L337))
+- `contextloom index [--force] [--path P]... [--json]` ([src/mapper.rs#L339-L396](../../src/mapper.rs#L339-L396))
+- `contextloom why <claim_id> [--workspace-root DIR] [--json]` ([src/gate.rs#L1013-L1102](../../src/gate.rs#L1013-L1102))
+- `contextloom watch [--interval SECS] [--once] [--max-ticks N] [--workspace-root DIR] [--json]` ([src/gate.rs#L1104-L1226](../../src/gate.rs#L1104-L1226))
+- `contextloom demo [--postgres] [--dsn DSN] [--json]` ([src/gate.rs#L1228-L1407](../../src/gate.rs#L1228-L1407))
+- `contextloom doctor [--workspace-root DIR] [--json]` ([src/gate.rs#L1409-L1570](../../src/gate.rs#L1409-L1570))
 
 ### Vectorized Component-Map & Hook Contracts
 
 - **Component ID & Structural Extraction:** `component_id = sha256_hex("<file_path>:<kind>:<symbol_name>:<line_start>")[:32]` ([src/mapper.rs#L2409-L2412](../../src/mapper.rs#L2409-L2412)). Extractors cover Rust, Go, Python, TS/JS, SQL, TOML, and Markdown, capping `summary` to `500` chars (`MAX_SUMMARY_CHARS`) and `signature` to `280` chars (`MAX_SIGNATURE_CHARS`).
 - **Offline Embedding & Hybrid Ranking:** `embed_builtin_component` ([src/mapper.rs#L2421-L2440](../../src/mapper.rs#L2421-L2440)) weights `symbol_name` (`3.0x`), `file_path` (`2.0x`), `signature`/`imports` (`1.5x`), `kind`/`summary` (`1.0x`) using signed FNV-1a/SplitMix64 hashing over tokens, camelCase/snake_case subtokens, path segments, and 3/4-grams, L2-normalized with `[1.0, 0.0, ...]` zero-norm fallback (`zero_fallback_vec`). DuckDB ranks via `0.65 * cos_sim + 0.35 * lex_score` (`isnan`/negative clamped to `0.0`, [src/mapper.rs#L2169-L2195](../../src/mapper.rs#L2169-L2195)), joining `claim_basis` + `claims` + `nodes_now` without selecting `claims.claim_text`.
 - **Hook Adapter & Sanitization Rules (`src/hooks.rs`):**
-  - Dropstitch's own MCP names (`is_dropstitch_own_tool`, [src/hooks.rs#L599-L607](../../src/hooks.rs#L599-L607)) are always exempt before socket dial.
+  - ContextLoom's own MCP names (`is_contextloom_own_tool`, [src/hooks.rs#L599-L607](../../src/hooks.rs#L599-L607)) are always exempt before socket dial.
   - `agy` `call_mcp_tool` normalizes to `mcp_<ServerName>_<ToolName>` ([src/hooks.rs#L586-L597](../../src/hooks.rs#L586-L597)); `PostToolUse` ignores any event with non-empty `error`.
   - `omp` `edit` extracts `details.path` and `details.perFileResults[].path`; `read` falls back to stripping `:line` / `:line-end` / `:raw` via `resolve_omp_read_path`; `tool_call` maps `ask` -> `deny`; `before_agent_start` skips `reason == "revive"`.
 
@@ -537,11 +537,11 @@ CREATE TABLE IF NOT EXISTS component_index_meta (
 | `test_gate_latency_50x5_and_200x255_under_50ms` | `50x5` and `200x255` gate evaluation `< 50 ms` | [tests/store_test.rs#L1213](../../tests/store_test.rs#L1213) |
 | `test_component_map_schema_initialized` | `FLOAT[256]` storage + `array_cosine_similarity` | [tests/store_test.rs#L1337](../../tests/store_test.rs#L1337) |
 | `test_model_150_seeds_x_40_steps` | 150-seed x 40-step differential state-machine parity vs `RefModel` | [tests/store_test.rs#L1842](../../tests/store_test.rs#L1842) |
-| `tests/broker_test.rs` (5 tests) | 50-process concurrent Unix-socket writes (`50/50`), `> 98B` `/tmp/dropstitch-*.sock` fallback, 1s idle prune + `CHECKPOINT`, `SIGKILL` EOF respawn | [tests/broker_test.rs#L66-L250](../../tests/broker_test.rs#L66-L250) |
+| `tests/broker_test.rs` (5 tests) | 50-process concurrent Unix-socket writes (`50/50`), `> 98B` `/tmp/contextloom-*.sock` fallback, 1s idle prune + `CHECKPOINT`, `SIGKILL` EOF respawn | [tests/broker_test.rs#L66-L250](../../tests/broker_test.rs#L66-L250) |
 | `test_file_fingerprinting_absent_symlinks_and_secrets` | Canonical file locators, missing -> `"absent"`, symlink/dangling escapes, `.env*`/`*.pem`/`*.key`, `.gitignore` | [tests/sources_gate_test.rs#L53](../../tests/sources_gate_test.rs#L53) |
 | `test_gate_eval_*` (5 tests) + `test_read_source_*` | File change/delete/re-read, unsafe filename sanitization, `Suspect` notice, `parallel_checks` + `gate_timeout_ms` enforcement, configured file `read_source` | [tests/sources_gate_test.rs#L187-L565](../../tests/sources_gate_test.rs#L187-L565), [L1160](../../tests/sources_gate_test.rs#L1160) |
 | `test_cli_demo_why_watch_and_doctor` | Standalone `< 60 s` `demo`, `why --json`, `watch --once`, `doctor --json` | [tests/sources_gate_test.rs#L567](../../tests/sources_gate_test.rs#L567) |
 | `test_real_postgres_18_4_full_lifecycle` | Ephemeral PostgreSQL `18.4` (`initdb`/`pg_ctl`): binary type decoding, `UPDATE` gate block + re-read clear, `pg_sleep` -> `unknown`, stopped DB -> `unknown`, `too_many_rows`, write rejection | [tests/sources_gate_test.rs#L808](../../tests/sources_gate_test.rs#L808) |
-| `tests/mapper_test.rs` (8 tests) | Multi-language extraction, `builtin-hash-v1` + cosine ranking, incremental `SHA-256` refresh/delete, exclusions, claim badges (`fresh -> stale/suspect`), `NaN` prevention, HTTP `/v1/embeddings` fallback + dim recreation, `dropstitch index/map` CLI | [tests/mapper_test.rs#L37-L1168](../../tests/mapper_test.rs#L37-L1168) |
-| `tests/hooks_contract_test.rs` (5 tests) | All 37 JSON fixtures (missing-config fast-path + guarded contract), Dropstitch own-tool exemption, malformed JSON, `on_unknown`, `:line`/`:raw` selector stripping | [tests/hooks_contract_test.rs#L186-L795](../../tests/hooks_contract_test.rs#L186-L795) |
+| `tests/mapper_test.rs` (8 tests) | Multi-language extraction, `builtin-hash-v1` + cosine ranking, incremental `SHA-256` refresh/delete, exclusions, claim badges (`fresh -> stale/suspect`), `NaN` prevention, HTTP `/v1/embeddings` fallback + dim recreation, `contextloom index/map` CLI | [tests/mapper_test.rs#L37-L1168](../../tests/mapper_test.rs#L37-L1168) |
+| `tests/hooks_contract_test.rs` (5 tests) | All 37 JSON fixtures (missing-config fast-path + guarded contract), ContextLoom own-tool exemption, malformed JSON, `on_unknown`, `:line`/`:raw` selector stripping | [tests/hooks_contract_test.rs#L186-L795](../../tests/hooks_contract_test.rs#L186-L795) |
 | `tests/mcp_security_test.rs` (4 tests) | Live stdio `rmcp` 8-tool JSON-RPC stdout purity, prompt-injection & control-char isolation, session `cwd` resolution/escape rejection, end-to-end unmocked `hook` + `broker` + `mcp` | [tests/mcp_security_test.rs#L40-L1048](../../tests/mcp_security_test.rs#L40-L1048) |

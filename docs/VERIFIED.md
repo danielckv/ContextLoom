@@ -1,13 +1,13 @@
 # Verified Environment, APIs, and Tooling
 
-Date: `2026-12-26`
+Date: `2026-12-27`
 
 ## 1. Package Name Availability
 
 | Check | Target | Result | Status |
 | :--- | :--- | :--- | :--- |
-| crates.io name `dropstitch` | `GET https://crates.io/api/v1/crates/dropstitch` | HTTP `404` | Verified free (`2026-12-26`) |
-| PyPI name `dropstitch` | `GET https://pypi.org/pypi/dropstitch/json` | HTTP `404` | Verified free (`2026-12-26`) |
+| crates.io name `contextloom` | `GET https://crates.io/api/v1/crates/contextloom` | HTTP `404` | Verified free (`2026-12-27`) |
+| PyPI name `contextloom` | `GET https://pypi.org/pypi/contextloom/json` | HTTP `200` | Occupied on PyPI (`single Rust binary/crate only; no Python package published`) |
 
 ## 2. Installed Toolchain, Crates, and Runtime Verification
 
@@ -26,10 +26,10 @@ Date: `2026-12-26`
 
 ## 3. Binary Dynamic-Link Audit (`otool -L`)
 
-Inspected the compiled release binary (`target/release/dropstitch`, `67M` unstripped) via `otool -L target/release/dropstitch`:
+Inspected the compiled release binary (`target/release/contextloom`, `67M` unstripped) via `otool -L target/release/contextloom`:
 
 ```text
-target/release/dropstitch:
+target/release/contextloom:
 	/System/Library/Frameworks/Security.framework/Versions/A/Security (compatibility version 1.0.0, current version 62460.61.3)
 	/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration (compatibility version 1.0.0, current version 1453.61.1)
 	/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.2.9)
@@ -61,18 +61,19 @@ Measured on `darwin/arm64` (`clang 21.0.0`, DuckDB `v2.0.1`) prior to locking th
 
 ## 5. Full Suite, Integration, and Plugin Verification Results
 
-All core modules ([src/types.rs](../src/types.rs), [src/config.rs](../src/config.rs), [src/store.rs](../src/store.rs), [src/broker.rs](../src/broker.rs), [src/sources.rs](../src/sources.rs), [src/gate.rs](../src/gate.rs), [src/mapper.rs](../src/mapper.rs), [src/mcp.rs](../src/mcp.rs), [src/hooks.rs](../src/hooks.rs), [src/main.rs](../src/main.rs)) and plugin packages (`plugins/claude/`, `plugins/agy/`, `plugins/omp/`) are implemented and verified.
+All core modules ([src/types.rs](../src/types.rs), [src/config.rs](../src/config.rs), [src/store.rs](../src/store.rs), [src/broker.rs](../src/broker.rs), [src/sources.rs](../src/sources.rs), [src/gate.rs](../src/gate.rs), [src/mapper.rs](../src/mapper.rs), [src/mcp.rs](../src/mcp.rs), [src/hooks.rs](../src/hooks.rs), [src/main.rs](../src/main.rs)), release packaging ([install.sh](../install.sh), [scripts/package-release.sh](../scripts/package-release.sh), [release.yml](../.github/workflows/release.yml)), and plugin packages (`plugins/claude/`, `plugins/agy/`, `plugins/omp/`) are implemented and verified.
 
-### Release Test Suites (`cargo test --offline --release` — 48 passed, 0 failed)
+### Release Test Suites (`cargo test --offline --release` — 51 passed, 0 failed)
 
 | Test Suite | Passed | Failed | Duration | Coverage Highlights |
 | :--- | :--- | :--- | :--- | :--- |
-| [tests/store_test.rs](../tests/store_test.rs) | `17` | `0` | `7.66 s` | Config validation, all 12 lineage cases, `Retry` guard, re-read clearing, `< 50 ms` gate latency, `FLOAT[256]` schema, 150-seed x 40-step model parity |
-| [tests/broker_test.rs](../tests/broker_test.rs) | `5` | `0` | `1.17 s` | 50-process concurrent Unix-socket writes (`50/50` persisted), `> 98B` `/tmp/dropstitch-*.sock` fallback, idle prune + `CHECKPOINT`, `SIGKILL` EOF respawn |
-| [tests/sources_gate_test.rs](../tests/sources_gate_test.rs) | `9` | `0` | `1.43 s` | File safety/symlink escapes/secrets, parallel `gate_eval` timeouts, `cli_{demo,why,watch,doctor}`, ephemeral PostgreSQL `18.4` (`UPDATE` block, `pg_sleep` -> `unknown`, `too_many_rows`, `BEGIN READ ONLY`) |
-| [tests/mapper_test.rs](../tests/mapper_test.rs) | `8` | `0` | `1.02 s` | Multi-language extraction (Rust, Python, TS/JS, SQL, Go, TOML, Markdown), `builtin-hash-v1` + `array_cosine_similarity`, incremental `SHA-256` refresh, exclusions, claim badges, `NaN` prevention, HTTP `/v1/embeddings` fallback, `cli_{index,map}` |
-| [tests/hooks_contract_test.rs](../tests/hooks_contract_test.rs) | `5` | `0` | `0.10 s` | All 37 JSON hook fixtures (missing-config fast-path + guarded contract), Dropstitch own-tool exemption, malformed JSON, `on_unknown`, `:line`/`:raw` selector stripping |
+| [tests/store_test.rs](../tests/store_test.rs) | `17` | `0` | `6.95 s` | Config validation, all 12 lineage cases, `Retry` guard, re-read clearing, `< 50 ms` gate latency, `FLOAT[256]` schema, 150-seed x 40-step model parity |
+| [tests/broker_test.rs](../tests/broker_test.rs) | `5` | `0` | `1.18 s` | 50-process concurrent Unix-socket writes (`50/50` persisted), `> 98B` `/tmp/contextloom-*.sock` fallback, idle prune + `CHECKPOINT`, `SIGKILL` EOF respawn |
+| [tests/sources_gate_test.rs](../tests/sources_gate_test.rs) | `9` | `0` | `1.61 s` | File safety/symlink escapes/secrets, parallel `gate_eval` timeouts, `cli_{demo,why,watch,doctor}`, ephemeral PostgreSQL `18.4` (`UPDATE` block, `pg_sleep` -> `unknown`, `too_many_rows`, `BEGIN READ ONLY`) |
+| [tests/mapper_test.rs](../tests/mapper_test.rs) | `8` | `0` | `0.98 s` | Multi-language extraction (Rust, Python, TS/JS, SQL, Go, TOML, Markdown), `builtin-hash-v1` + `array_cosine_similarity`, incremental `SHA-256` refresh, exclusions, claim badges, `NaN` prevention, HTTP `/v1/embeddings` fallback, `cli_{index,map}` |
+| [tests/hooks_contract_test.rs](../tests/hooks_contract_test.rs) | `5` | `0` | `0.11 s` | All 37 JSON hook fixtures (missing-config fast-path + guarded contract), ContextLoom own-tool exemption, malformed JSON, `on_unknown`, `:line`/`:raw` selector stripping |
 | [tests/mcp_security_test.rs](../tests/mcp_security_test.rs) | `4` | `0` | `0.26 s` | `rmcp 3.17.0` strict JSON-RPC stdio 8-tool execution, prompt-injection & control-char isolation, session `cwd` path resolution/escape rejection, end-to-end unmocked `hook` + `broker` + `mcp` |
+| [tests/install_release_test.rs](../tests/install_release_test.rs) | `3` | `0` | `2.23 s` | Packaging via `scripts/package-release.sh`, cold HTTP install via `install.sh` + `contextloom demo`, tampered `SHA256SUMS` rejection, offline `--ensure` idempotency |
 
 ### Plugin Validation Outputs
 
@@ -92,7 +93,7 @@ All **37** scrubbed JSON hook fixtures are preserved under `tests/fixtures/hooks
   - `pre_tool_use_read.json`, `pre_tool_use_write.json`, `pre_tool_use_edit.json`, `pre_tool_use_bash.json`, `pre_tool_use_mcp.json`
   - `post_tool_use_read.json`, `post_tool_use_write.json`, `post_tool_use_edit.json`, `post_tool_use_bash.json`, `post_tool_use_mcp.json`
 - **Observed behavior and validation notes:**
-  - `claude plugin validate --strict` accepts `hooks.json` command entries using `"command": "dropstitch", "args": ["hook", "claude"]`.
+  - `claude plugin validate --strict` accepts `hooks.json` command entries using `"command": "contextloom", "args": ["hook", "claude"]`.
   - Strict validation warns (exit `1` with `--strict`) if `.claude-plugin/plugin.json` omits `"author"`; catalog checks also require `README.md` (`>= 40` words) and warn if `icon` is missing.
   - MCP tool calls arrive with `tool_name` in `mcp__plugin_<plugin>_<server>__<tool>` format and include `mcp_server: {"name": ..., "source": "plugin"}`.
   - Returning `{}` on non-blocking `PreToolUse` preserves normal permission checks; avoid returning `permissionDecision: "allow"` on pass-through so user prompts are not bypassed.
@@ -113,8 +114,8 @@ All **37** scrubbed JSON hook fixtures are preserved under `tests/fixtures/hooks
   - Tool argument fields: `read_file`, `write_file`, and `edit_file` use `toolCall.args.Path`; `run_command` uses `toolCall.args.CommandLine`; `call_mcp_tool` uses `toolCall.args.{ServerName, ToolName, Arguments}`.
   - `agy plugin validate --strict` passes (`exit 0`, `"hooks": 1`, `"mcpServers": 1`, `"skills": 1`) when:
     - `hooks.json` uses flat `{"command": "...", "timeout": 5}` entries under `SessionStart` (nested `"hooks": [...]` fails with `SessionStart[0]: command hook must specify 'command'`) while `PreToolUse` / `PostToolUse` use `{"matcher": "...", "hooks": [{"type": "command", "command": "...", "timeout": 5}]}`.
-    - `SKILL.md` frontmatter includes `name: dropstitch`.
-    - `mcp_config.json` server command (`dropstitch`) exists on `PATH`.
+    - `SKILL.md` frontmatter includes `name: contextloom`.
+    - `mcp_config.json` server command (`contextloom`) exists on `PATH`.
   - `agy` lacks a `--plugin-dir` CLI flag, so plugin-installed MCP `ServerName` prefixing (`<plugin>_<server>`) remains untested without altering user-level configuration.
 
 ### oh-my-pi (`19.8.6`) — 14 Fixtures Verified with Specification Mismatches
@@ -127,6 +128,6 @@ All **37** scrubbed JSON hook fixtures are preserved under `tests/fixtures/hooks
 - **Observed live behavior and recorded adapter mismatches:**
   - `tool_call` returning `{ additionalContext: "..." }` injects the notice as a user text message in the next LLM request; returning `{ block: true, reason }` blocks the call.
   1. **`edit` input schema omits `path`:** `omp 19.8.6` defines `edit` with `{"input": "<@@:open path\n@@:find ...>"}`. In both `tool_call` and `tool_result`, `event.input.path` is `undefined`. On `tool_result`, single-file updates put the resolved path in `event.details.path` (`tool_result_edit.json`), whereas multi-file edits omit `event.details.path` and put paths in `event.details.perFileResults[].path` (`tool_result_edit_multi.json`).
-  2. **`bash` `tool_call` requires command forwarding:** Forwarding only `--tool event.toolName` omits `event.input.command` (`tool_call_bash.json`), preventing `[gate.guard_command]` checks; `plugins/omp/src/index.ts` forwards full `{event, sessionId, cwd}` JSON over stdin to `dropstitch hook omp <event>`.
+  2. **`bash` `tool_call` requires command forwarding:** Forwarding only `--tool event.toolName` omits `event.input.command` (`tool_call_bash.json`), preventing `[gate.guard_command]` checks; `plugins/omp/src/index.ts` forwards full `{event, sessionId, cwd}` JSON over stdin to `contextloom hook omp <event>`.
   3. **`before_agent_start` fires on every prompt turn:** Fires with `event.reason === "prompt"` on repeated turns (`before_agent_start.json`) rather than once per session; `open_session` stays idempotent (preserving `session_reads`, refreshing TTL) and `plugins/omp/src/index.ts` skips `reason === "revive"`.
   4. **MCP calls via `bash` emit inner `tool_call` / `tool_result` events:** Running `mcp__payments_refund -j '{"order_id": 42}'` inside `bash` emits both outer `bash` events and inner `toolName: "mcp__payments_refund"` events carrying `parentToolCallId` (`tool_call_bash_mcp.json`, `tool_result_bash_mcp.json`).

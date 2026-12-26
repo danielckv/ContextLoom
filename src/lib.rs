@@ -16,7 +16,7 @@ pub use config::Config;
 pub use store::Store;
 pub use types::{
     BasisItem, ClaimBadgeCounts, ClaimRecord, ClaimResult, ClaimState, ComponentSearchHit,
-    DropstitchError, EventRecord, LimitsConfig, ObserveStatus, OnUnknown, RecallMatch, Result,
+    ContextLoomError, EventRecord, LimitsConfig, ObserveStatus, OnUnknown, RecallMatch, Result,
     SessionRecord, SourceKind, SourceMeta, StateEntry, StateMode, StateOutcome, WhyBasisEntry,
     WhyReport, WorkspaceStats,
 };

@@ -1,9 +1,9 @@
-use dropstitch::broker::{BrokerExtension, BrokerServer};
-use dropstitch::hooks::{
-    HookClient, OmpCliArgs, is_dropstitch_own_tool, normalize_agy_tool_name,
+use contextloom::broker::{BrokerExtension, BrokerServer};
+use contextloom::hooks::{
+    HookClient, OmpCliArgs, is_contextloom_own_tool, normalize_agy_tool_name,
     process_hook_payload, process_hook_payload_with_binary, resolve_omp_read_path,
 };
-use dropstitch::types::is_safe_hook_path;
+use contextloom::types::is_safe_hook_path;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tempfile::TempDir;
 
-const BIN_PATH: &str = env!("CARGO_BIN_EXE_dropstitch");
+const BIN_PATH: &str = env!("CARGO_BIN_EXE_contextloom");
 
 fn fixtures_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -193,7 +193,7 @@ fn test_all_37_fixtures_missing_config_fast_path_never_touches_broker() {
     assert_eq!(claude.len() + agy.len() + omp.len(), 37);
 
     let dir = TempDir::new().unwrap();
-    // No dropstitch.toml present in dir
+    // No contextloom.toml present in dir
     for (client, fixtures) in [
         (HookClient::Claude, claude),
         (HookClient::Agy, agy),
@@ -205,7 +205,7 @@ fn test_all_37_fixtures_missing_config_fast_path_never_touches_broker() {
                 client,
                 &rewritten,
                 &OmpCliArgs::default(),
-                Some(Path::new("/nonexistent/dropstitch")),
+                Some(Path::new("/nonexistent/contextloom")),
             );
             assert_eq!(
                 reply,
@@ -216,8 +216,8 @@ fn test_all_37_fixtures_missing_config_fast_path_never_touches_broker() {
         }
     }
     assert!(
-        !dir.path().join(".dropstitch").exists(),
-        "fast-path must not create .dropstitch directory"
+        !dir.path().join(".contextloom").exists(),
+        "fast-path must not create .contextloom directory"
     );
 }
 
@@ -225,7 +225,7 @@ fn test_all_37_fixtures_missing_config_fast_path_never_touches_broker() {
 fn test_all_37_fixtures_contract_with_guarded_config_and_broker() {
     let dir = TempDir::new().unwrap();
     fs::write(
-        dir.path().join("dropstitch.toml"),
+        dir.path().join("contextloom.toml"),
         r#"
 workspace = "contract"
 
@@ -233,7 +233,7 @@ workspace = "contract"
 on_unknown = "ask"
 
 [gate.guard]
-claude = ["mcp__plugin_dropstitch_payments__.*", "mcp__payments__.*"]
+claude = ["mcp__plugin_contextloom_payments__.*", "mcp__payments__.*"]
 agy = ["mcp_payments_.*"]
 omp = ["mcp__payments_.*"]
 
@@ -564,7 +564,7 @@ any = ["^git push\\b"]
     );
 
     // Shutdown mock broker cleanly
-    let mut client = dropstitch::broker::BrokerClient::new(dir.path(), "contract");
+    let mut client = contextloom::broker::BrokerClient::new(dir.path(), "contract");
     client.shutdown().unwrap();
     let _ = handle.join();
 }
@@ -573,7 +573,7 @@ any = ["^git push\\b"]
 fn test_fast_path_unguarded_and_own_tools_and_malformed_json_never_spawn_broker() {
     let dir = TempDir::new().unwrap();
     fs::write(
-        dir.path().join("dropstitch.toml"),
+        dir.path().join("contextloom.toml"),
         r#"
 workspace = "fastpath"
 
@@ -589,22 +589,26 @@ any = ["^git push\\b"]
     )
     .unwrap();
 
-    // Even with guard any = [".*"], Dropstitch's own MCP tools are ALWAYS exempted!
+    // Even with guard any = [".*"], ContextLoom's own MCP tools are ALWAYS exempted!
     for own_tool in [
-        "mcp__ds__claim",
-        "mcp__plugin_dropstitch_ds__recall",
-        "mcp_ds_check",
-        "mcp_dropstitch_ds_why",
-        "mcp__dropstitch_ds__retract",
+        "mcp__cl__claim",
+        "mcp__plugin_contextloom_cl__recall",
+        "mcp_cl_check",
+        "mcp_contextloom_cl_why",
+        "mcp__contextloom_cl__retract",
+        "mcp__contextloom__claim",
+        "mcp__plugin_contextloom_contextloom__recall",
+        "mcp_contextloom_contextloom_check",
+        "mcp_plugin_contextloom_contextloom_why",
     ] {
-        assert!(is_dropstitch_own_tool(own_tool));
+        assert!(is_contextloom_own_tool(own_tool));
     }
 
     let claude_own = json!({
         "session_id": "s1",
         "cwd": dir.path().to_string_lossy(),
         "hook_event_name": "PreToolUse",
-        "tool_name": "mcp__plugin_dropstitch_ds__claim",
+        "tool_name": "mcp__plugin_contextloom_cl__claim",
         "tool_input": {}
     })
     .to_string();
@@ -613,7 +617,7 @@ any = ["^git push\\b"]
             HookClient::Claude,
             &claude_own,
             &OmpCliArgs::default(),
-            Some(Path::new("/nonexistent/dropstitch"))
+            Some(Path::new("/nonexistent/contextloom"))
         ),
         json!({})
     );
@@ -624,29 +628,29 @@ any = ["^git push\\b"]
         "hookEventName": "PreToolUse",
         "toolCall": {
             "name": "call_mcp_tool",
-            "args": { "ServerName": "dropstitch_ds", "ToolName": "claim", "Arguments": {} }
+            "args": { "ServerName": "contextloom_cl", "ToolName": "claim", "Arguments": {} }
         }
     })
     .to_string();
     assert_eq!(
         normalize_agy_tool_name(
             "call_mcp_tool",
-            Some(&json!({"ServerName": "dropstitch_ds", "ToolName": "claim"}))
+            Some(&json!({"ServerName": "contextloom_cl", "ToolName": "claim"}))
         ),
-        "mcp_dropstitch_ds_claim"
+        "mcp_contextloom_cl_claim"
     );
     assert_eq!(
         process_hook_payload_with_binary(
             HookClient::Agy,
             &agy_own,
             &OmpCliArgs::default(),
-            Some(Path::new("/nonexistent/dropstitch"))
+            Some(Path::new("/nonexistent/contextloom"))
         ),
         json!({})
     );
 
     let omp_own = json!({
-        "event": { "type": "tool_call", "toolName": "mcp__ds__recall", "input": {} },
+        "event": { "type": "tool_call", "toolName": "mcp__cl__recall", "input": {} },
         "sessionId": "o1",
         "cwd": dir.path().to_string_lossy()
     })
@@ -656,7 +660,7 @@ any = ["^git push\\b"]
             HookClient::Omp,
             &omp_own,
             &OmpCliArgs::default(),
-            Some(Path::new("/nonexistent/dropstitch"))
+            Some(Path::new("/nonexistent/contextloom"))
         ),
         json!({})
     );
@@ -673,7 +677,7 @@ any = ["^git push\\b"]
         );
     }
 
-    // Also test non-file PostToolUse / error tool_result never touches .dropstitch
+    // Also test non-file PostToolUse / error tool_result never touches .contextloom
     let omp_err = json!({
         "event": {
             "type": "tool_result",
@@ -690,13 +694,13 @@ any = ["^git push\\b"]
             HookClient::Omp,
             &omp_err,
             &OmpCliArgs::default(),
-            Some(Path::new("/nonexistent/dropstitch"))
+            Some(Path::new("/nonexistent/contextloom"))
         ),
         json!({})
     );
     assert!(
-        !dir.path().join(".dropstitch").exists(),
-        "exempted/error/malformed hooks must never touch .dropstitch"
+        !dir.path().join(".contextloom").exists(),
+        "exempted/error/malformed hooks must never touch .contextloom"
     );
 }
 
@@ -704,7 +708,7 @@ any = ["^git push\\b"]
 fn test_broker_failure_and_unknown_session_follow_on_unknown() {
     let dir = TempDir::new().unwrap();
     fs::write(
-        dir.path().join("dropstitch.toml"),
+        dir.path().join("contextloom.toml"),
         r#"
 workspace = "failmode"
 
@@ -729,7 +733,7 @@ claude = ["mcp__payments__.*"]
         HookClient::Claude,
         &guarded_claude,
         &OmpCliArgs::default(),
-        Some(Path::new("/nonexistent/dropstitch")),
+        Some(Path::new("/nonexistent/contextloom")),
     );
     assert_eq!(
         reply["hookSpecificOutput"]["permissionDecision"],
@@ -763,7 +767,7 @@ fn test_omp_read_selector_stripping_and_cli_binary_subcommands() {
     assert!(
         String::from_utf8_lossy(&ver_out.stdout)
             .trim()
-            .starts_with("dropstitch ")
+            .starts_with("contextloom ")
     );
 
     for (client, payload) in [
@@ -791,5 +795,5 @@ fn test_omp_read_selector_stripping_and_cli_binary_subcommands() {
         let parsed: Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(parsed, json!({}));
     }
-    assert!(!dir.path().join(".dropstitch").exists());
+    assert!(!dir.path().join(".contextloom").exists());
 }

@@ -1,12 +1,12 @@
-use dropstitch::broker::{BrokerClient, BrokerContext};
-use dropstitch::config::{Config, FilesConfig, ParamType, PostgresSourceConfig};
-use dropstitch::gate::{cli_demo, cli_doctor, cli_watch, cli_why, handle_broker_op};
-use dropstitch::sources::{
+use contextloom::broker::{BrokerClient, BrokerContext};
+use contextloom::config::{Config, FilesConfig, ParamType, PostgresSourceConfig};
+use contextloom::gate::{cli_demo, cli_doctor, cli_watch, cli_why, handle_broker_op};
+use contextloom::sources::{
     FileCheckError, FileRejection, TypedParamValue, check_postgres_source_health,
     inspect_and_fingerprint_file, query_postgres_source, validate_readonly_sql_template,
 };
-use dropstitch::store::Store;
-use dropstitch::types::{DropstitchError, LimitsConfig, now_epoch_s};
+use contextloom::store::Store;
+use contextloom::types::{ContextLoomError, LimitsConfig, now_epoch_s};
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::fs;
@@ -18,7 +18,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
-const BIN_PATH: &str = env!("CARGO_BIN_EXE_dropstitch");
+const BIN_PATH: &str = env!("CARGO_BIN_EXE_contextloom");
 
 fn env_lock() -> &'static Mutex<()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -31,7 +31,7 @@ fn set_test_env(key: &str, val: &str) {
 }
 
 fn make_ctx(root: &Path, cfg: Config) -> BrokerContext {
-    let db_path = root.join(".dropstitch").join("dropstitch.duckdb");
+    let db_path = root.join(".contextloom").join("contextloom.duckdb");
     let store = Store::open(&db_path).expect("open store");
     BrokerContext {
         store: Mutex::new(store),
@@ -447,10 +447,10 @@ fn test_gate_eval_unreachable_and_slow_source_respects_gate_timeout() {
 
     // Seed a prior postgres source observation + claim directly so gate_eval attempts re-check.
     let locator = r#"{"kind":"postgres","params":{},"source":"orders"}"#;
-    let node_id = dropstitch::types::source_node_id(locator);
-    let meta = dropstitch::types::SourceMeta {
+    let node_id = contextloom::types::source_node_id(locator);
+    let meta = contextloom::types::SourceMeta {
         node_id: node_id.clone(),
-        kind: dropstitch::types::SourceKind::Postgres,
+        kind: contextloom::types::SourceKind::Postgres,
         source_name: Some("orders".to_string()),
         locator_json: locator.to_string(),
         display_name: "orders".to_string(),
@@ -532,10 +532,10 @@ fn test_gate_eval_parallel_checks_runs_concurrently() {
     let mut deps = Vec::new();
     for i in 0..4 {
         let loc = format!(r#"{{"kind":"postgres","params":{{}},"source":"s{i}"}}"#);
-        let nid = dropstitch::types::source_node_id(&loc);
-        let meta = dropstitch::types::SourceMeta {
+        let nid = contextloom::types::source_node_id(&loc);
+        let meta = contextloom::types::SourceMeta {
             node_id: nid.clone(),
-            kind: dropstitch::types::SourceKind::Postgres,
+            kind: contextloom::types::SourceKind::Postgres,
             source_name: Some(format!("s{i}")),
             locator_json: loc,
             display_name: format!("s{i}"),
@@ -573,7 +573,7 @@ fn test_cli_demo_why_watch_and_doctor() {
     // 2. Setup a workspace with a broker and test why, watch --once, and doctor.
     let dir = TempDir::new().unwrap();
     let root = dir.path();
-    fs::write(root.join("dropstitch.toml"), "workspace = \"cli-ws\"\n").unwrap();
+    fs::write(root.join("contextloom.toml"), "workspace = \"cli-ws\"\n").unwrap();
     fs::write(root.join("notes.md"), b"initial").unwrap();
 
     let mut client = BrokerClient::new(root, "cli-ws").with_binary_path(BIN_PATH);
@@ -947,7 +947,7 @@ fn test_real_postgres_18_4_full_lifecycle() {
     let too_many_err =
         query_postgres_source("items", &items_cfg, &BTreeMap::new(), 10, 2000).unwrap_err();
     assert!(
-        matches!(too_many_err, DropstitchError::Source(ref s) if s == "too_many_rows"),
+        matches!(too_many_err, ContextLoomError::Source(ref s) if s == "too_many_rows"),
         "expected too_many_rows, got {too_many_err:?}"
     );
     assert!(query_postgres_source("items", &items_cfg, &BTreeMap::new(), 15, 2000).is_ok());
@@ -964,11 +964,11 @@ fn test_real_postgres_18_4_full_lifecycle() {
          [source.slow_order]\nkind = \"postgres\"\ndsn_env = \"{env_tcp}\"\n\
          query = \"SELECT pg_sleep(5)\"\n"
     );
-    fs::write(root.join("dropstitch.toml"), &toml_cfg).unwrap();
+    fs::write(root.join("contextloom.toml"), &toml_cfg).unwrap();
     let cfg = Config::from_toml_str(&toml_cfg).unwrap();
 
     // Check health via check_postgres_source_health and cli_doctor with live broker.
-    if let dropstitch::config::SourceConfig::Postgres(ref order_pg) = cfg.source["order"] {
+    if let contextloom::config::SourceConfig::Postgres(ref order_pg) = cfg.source["order"] {
         check_postgres_source_health("order", order_pg, 2000).unwrap();
     }
     let mut pg_broker_client = BrokerClient::new(root, "pg18-ws").with_binary_path(BIN_PATH);
@@ -1063,10 +1063,10 @@ fn test_real_postgres_18_4_full_lifecycle() {
 
     // Slow query (`pg_sleep(5)`) times out cleanly -> unknown within gate_timeout_ms!
     let slow_locator = r#"{"kind":"postgres","params":{},"source":"slow_order"}"#;
-    let slow_node = dropstitch::types::source_node_id(slow_locator);
-    let slow_meta = dropstitch::types::SourceMeta {
+    let slow_node = contextloom::types::source_node_id(slow_locator);
+    let slow_meta = contextloom::types::SourceMeta {
         node_id: slow_node.clone(),
-        kind: dropstitch::types::SourceKind::Postgres,
+        kind: contextloom::types::SourceKind::Postgres,
         source_name: Some("slow_order".to_string()),
         locator_json: slow_locator.to_string(),
         display_name: "slow_order".to_string(),

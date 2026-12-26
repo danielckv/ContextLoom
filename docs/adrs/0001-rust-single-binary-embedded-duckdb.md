@@ -27,10 +27,10 @@ touched_paths:
 
 ## 1. Context & Problem Statement
 
-- **Triggering Condition:** Dropstitch requires zero-daemon installation and concurrent shared memory across local coding agents (`claude`, `agy`, `omp`) together with a vectorized codebase component map, without requiring a Python runtime, an external Redis server, or non-system `.dylib` libraries.
+- **Triggering Condition:** ContextLoom requires zero-daemon installation and concurrent shared memory across local coding agents (`claude`, `agy`, `omp`) together with a vectorized codebase component map, without requiring a Python runtime, an external Redis server, or non-system `.dylib` libraries.
 - **System Constraints:**
   - **Zero external runtime daemons:** No external Redis process or `libduckdb.dylib` / `libpq.dylib` / `libonnxruntime.dylib` shared-library dependencies.
-  - **Single-writer storage lock:** Embedded DuckDB allows only one read-write process at a time, while concurrent agent hooks and stdio MCP servers invoke `dropstitch` across separate OS processes.
+  - **Single-writer storage lock:** Embedded DuckDB allows only one read-write process at a time, while concurrent agent hooks and stdio MCP servers invoke `contextloom` across separate OS processes.
   - **Latency budgets:** `state` gate evaluation under `< 50 ms` for 200 claims x 255 sources; unguarded hook invocations exit before socket connection; 50 parallel OS client writes persist 50/50 claims reliably.
   - **Offline component vectorization:** Component indexing MUST work out of the box with zero network fetches or pre-downloaded weights (`FLOAT[256]` + `array_cosine_similarity`).
   - **macOS `sun_path` bound:** Unix domain socket paths MUST fit within `MAX_UNIX_SOCK_PATH_BYTES = 98` ([src/types.rs#L23](../../src/types.rs#L23)).
@@ -47,19 +47,19 @@ touched_paths:
 
 Measured evaluation binaries on `darwin/arm64` (`clang 21.0.0`, DuckDB `v2.0.1`):
 
-| Criterion | Option A (Chosen): Rust + Bundled DuckDB + `.dropstitch/sock` | Option B: Go (`CGO_ENABLED=1`) + `duckdb-go/v2` | Option C: Python + External Redis + Lua Scripts |
+| Criterion | Option A (Chosen): Rust + Bundled DuckDB + `.contextloom/sock` | Option B: Go (`CGO_ENABLED=1`) + `duckdb-go/v2` | Option C: Python + External Redis + Lua Scripts |
 | :--- | :--- | :--- | :--- |
 | **Core Mechanism** | `rustc 1.100.1`, `duckdb 1.20001.0` (`bundled`), single-writer Unix-socket broker, `FLOAT[256]` | `go 1.26.2`, `duckdb-go/v2 v2.20001.0` (`libduckdb_static.a`), Unix-socket broker | Python `3.11+`, external `redis-server 7.0+`, 5 Lua scripts |
 | **Latency / Throughput** | 50 threads: `10.51 ms` total; 50 processes: `42.47 ms`; cold `hook`: `10.21–12.33 ms` (`p50=10.21–10.56 ms`) | 50 goroutines: `94.501 ms` total; 50 processes: `90.749 ms`; cold `hook`: `11.91–24.92 ms` | External TCP/Unix RTT per op; no embedded SQL vector map |
 | **Binary / Deps / Build** | `43.85 MiB` stripped (`56.45 MiB` unstripped); 0 non-system `.dylib`s; `86.21 s` clean release build (`0.76 s` incremental) | `57.4 MiB` stripped (`72.2 MiB` unstripped); 0 non-system `.dylib`s; `3.636 s` clean build (`0.519 s` incremental) | Requires Python `.venv` + running `redis-server` daemon |
 | **Vector & IO Ecosystem** | `builtin-hash-v1` (`1.762 ms / 1,000` items), `rmcp 3.17.0`, pure-Rust `postgres 0.19.15` + `rustls 0.23` | AST hashing (`1.295 ms / 1,000`), `go-potion v0.2.1` (cache needed offline), `mcp-go`, `pgx/v5` | Requires separate vector engine or external dependencies |
 | **Operational Complexity** | Low — single binary, auto-spawned idle-timeout broker | Low — single binary, auto-spawned idle-timeout broker | High — external daemon lifecycle, ACLs, RDB/AOF durability config |
-| **Failure Blast Radius** | Local `.dropstitch/` state directory per repo; broker respawns on EOF | Local `.dropstitch/` state directory per repo | External Redis outage halts all workspaces sharing server |
+| **Failure Blast Radius** | Local `.contextloom/` state directory per repo; broker respawns on EOF | Local `.contextloom/` state directory per repo | External Redis outage halts all workspaces sharing server |
 | **Verdict** | **Selected** | Rejected (`+13.5 MiB` larger stripped binary, `2.1x–9.0x` slower 50-way concurrency, slower cold startup) | Rejected (external Python + Redis dependencies violate single-binary goal) |
 
 ## 4. The Decision (Architecture & Contract)
 
-We adopt **Option A (Single Rust Binary + Embedded DuckDB `v2.0.1` + `.dropstitch/sock` Broker + `FLOAT[256]` Component Map)** implemented in [Cargo.toml](../../Cargo.toml), [src/types.rs](../../src/types.rs#L6-L336), [src/config.rs](../../src/config.rs#L13-L467), [src/store.rs](../../src/store.rs#L13-L1911), and [src/broker.rs](../../src/broker.rs#L43-L1258).
+We adopt **Option A (Single Rust Binary + Embedded DuckDB `v2.0.1` + `.contextloom/sock` Broker + `FLOAT[256]` Component Map)** implemented in [Cargo.toml](../../Cargo.toml), [src/types.rs](../../src/types.rs#L6-L336), [src/config.rs](../../src/config.rs#L13-L467), [src/store.rs](../../src/store.rs#L13-L1911), and [src/broker.rs](../../src/broker.rs#L43-L1258).
 
 ### Interface / Signature
 
@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS components (
 ```
 
 ```toml
-# src/config.rs:L13-L144 (dropstitch.toml contract)
+# src/config.rs:L13-L144 (contextloom.toml contract)
 workspace = "shop-1"
 
 [index]
@@ -126,15 +126,15 @@ fallback_to_builtin = true
 ## 5. Consequences & Invariants
 
 > **Enforced Invariants**
-> 1. **Single RW DuckDB Handle:** Only `BrokerServer` ([src/broker.rs#L272-L408](../../src/broker.rs#L272-L408)) holds the live read-write DuckDB `Connection` behind `Mutex<Store>` ([src/broker.rs#L160](../../src/broker.rs#L160)), and all auto-spawn / shutdown unlinks coordinate via exclusive `flock` on `.dropstitch/broker.lock` ([src/broker.rs#L169-L198](../../src/broker.rs#L169-L198)).
+> 1. **Single RW DuckDB Handle:** Only `BrokerServer` ([src/broker.rs#L272-L408](../../src/broker.rs#L272-L408)) holds the live read-write DuckDB `Connection` behind `Mutex<Store>` ([src/broker.rs#L160](../../src/broker.rs#L160)), and all auto-spawn / shutdown unlinks coordinate via exclusive `flock` on `.contextloom/broker.lock` ([src/broker.rs#L169-L198](../../src/broker.rs#L169-L198)).
 > 2. **Zero Non-System Shared Libraries:** `Cargo.toml` configures `duckdb` with `default-features = false, features = ["bundled"]` ([Cargo.toml#L9](../../Cargo.toml#L9)), `rmcp` without `reqwest` (`transport-io`), and pure-Rust `postgres` + `tokio-postgres-rustls` (`ring`).
 > 3. **Read-Ticket Ordering Guard:** `Store::observe_at` ([src/store.rs#L329-L333](../../src/store.rs#L329-L333)) rejects stale overlapping reads (`ticket <= applied_seq` with changed fingerprint) by returning `ObserveStatus::Retry` without mutating `nodes_now` or `session_reads`.
 > 4. **No FK Cascade on `claim_basis`:** `claim_basis` ([src/store.rs#L53-L61](../../src/store.rs#L53-L61)) stores copied parent basis rows without foreign-key cascades so pruning an expired parent claim preserves child claim evidence.
-> 5. **Config Secret & Workspace Isolation:** `workspace` is parsed solely from `dropstitch.toml` (`^[a-z0-9-]{1,40}$`, [src/config.rs#L288-L294](../../src/config.rs#L288-L294)); unknown TOML fields are denied (`deny_unknown_fields`); `dsn_env` and `api_key_env` MUST be environment variable names, never inline credentials ([src/config.rs#L304-L320](../../src/config.rs#L304-L320)).
+> 5. **Config Secret & Workspace Isolation:** `workspace` is parsed solely from `contextloom.toml` (`^[a-z0-9-]{1,40}$`, [src/config.rs#L288-L294](../../src/config.rs#L288-L294)); unknown TOML fields are denied (`deny_unknown_fields`); `dsn_env` and `api_key_env` MUST be environment variable names, never inline credentials ([src/config.rs#L304-L320](../../src/config.rs#L304-L320)).
 
 - **Positive Outcomes:**
-  - Single artifact (`target/release/dropstitch`) links exclusively against macOS system libraries (`libiconv.2.dylib`, `CoreFoundation`, `libc++.1.dylib`, `libSystem.B.dylib`).
-  - Lineage, session state, and `FLOAT[256]` component embeddings live in one atomic `.dropstitch/dropstitch.duckdb` file, enabling direct SQL joins between `components` and `claim_basis` / `nodes_now`.
+  - Single artifact (`target/release/contextloom`) links exclusively against macOS system libraries (`libiconv.2.dylib`, `CoreFoundation`, `libc++.1.dylib`, `libSystem.B.dylib`).
+  - Lineage, session state, and `FLOAT[256]` component embeddings live in one atomic `.contextloom/contextloom.duckdb` file, enabling direct SQL joins between `components` and `claim_basis` / `nodes_now`.
   - NDJSON framing over Unix sockets allows `BrokerClient` to reconnect and auto-respawn cleanly on unexpected broker termination.
 - **Accepted Tradeoffs & Tech Debt:**
   - Clean `--release` compilation takes `86.21 s` due to DuckDB's bundled C++ amalgamation and unconditional `arrow` crate build (warm incremental builds stay at `0.76 s`).

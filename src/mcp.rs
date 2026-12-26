@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use crate::broker::BrokerClient;
 use crate::config::Config;
 use crate::types::{
-    DropstitchError, LimitsConfig, SourceMeta, StateMode, StateOutcome, WhyReport,
+    ContextLoomError, LimitsConfig, SourceMeta, StateMode, StateOutcome, WhyReport,
     claim_node_id, generate_claim_id, normalize_claim_id, source_node_id, strip_control_chars,
 };
 
@@ -28,32 +28,32 @@ pub fn cli_main(args: &[String]) -> crate::types::Result<i32> {
             "--workspace-root" => {
                 i += 1;
                 let val = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--workspace-root requires a path".to_string())
+                    ContextLoomError::InvalidInput("--workspace-root requires a path".to_string())
                 })?;
                 workspace_root = PathBuf::from(val);
             }
             "--db-path" => {
                 i += 1;
                 let val = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--db-path requires a path".to_string())
+                    ContextLoomError::InvalidInput("--db-path requires a path".to_string())
                 })?;
                 db_path = Some(PathBuf::from(val));
             }
             "--workspace" => {
                 i += 1;
                 let val = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--workspace requires a name".to_string())
+                    ContextLoomError::InvalidInput("--workspace requires a name".to_string())
                 })?;
                 workspace = Some(val.clone());
             }
             "--help" | "-h" => {
                 eprintln!(
-                    "Usage: dropstitch mcp [--workspace-root DIR] [--db-path FILE] [--workspace NAME]"
+                    "Usage: contextloom mcp [--workspace-root DIR] [--db-path FILE] [--workspace NAME]"
                 );
                 return Ok(0);
             }
             other => {
-                return Err(DropstitchError::InvalidInput(format!(
+                return Err(ContextLoomError::InvalidInput(format!(
                     "unknown mcp option: {other}"
                 )));
             }
@@ -64,18 +64,18 @@ pub fn cli_main(args: &[String]) -> crate::types::Result<i32> {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(|e| DropstitchError::Broker(format!("failed to create tokio runtime: {e}")))?;
+        .map_err(|e| ContextLoomError::Broker(format!("failed to create tokio runtime: {e}")))?;
 
     rt.block_on(async move {
-        let server = DropstitchMcpServer::new(workspace_root, db_path, workspace);
+        let server = ContextLoomMcpServer::new(workspace_root, db_path, workspace);
         let running = server
             .serve(stdio())
             .await
-            .map_err(|e| DropstitchError::Broker(format!("MCP server failed to initialize: {e}")))?;
+            .map_err(|e| ContextLoomError::Broker(format!("MCP server failed to initialize: {e}")))?;
         let _ = running
             .waiting()
             .await
-            .map_err(|e| DropstitchError::Broker(format!("MCP server task failed: {e}")))?;
+            .map_err(|e| ContextLoomError::Broker(format!("MCP server task failed: {e}")))?;
         Ok(0)
     })
 }
@@ -116,8 +116,8 @@ impl McpState {
                 }
                 None => {
                     let Some(ws) = self.workspace_override.clone() else {
-                        return Err(DropstitchError::Config(
-                            "dropstitch.toml not found in workspace or parent directories"
+                        return Err(ContextLoomError::Config(
+                            "contextloom.toml not found in workspace or parent directories"
                                 .to_string(),
                         ));
                     };
@@ -144,17 +144,17 @@ impl McpState {
         let client = self
             .client
             .as_mut()
-            .ok_or_else(|| DropstitchError::Broker("missing broker client".to_string()))?;
+            .ok_or_else(|| ContextLoomError::Broker("missing broker client".to_string()))?;
         Ok((client, root, limits))
     }
 }
 
 #[derive(Clone)]
-pub struct DropstitchMcpServer {
+pub struct ContextLoomMcpServer {
     state: Arc<Mutex<McpState>>,
 }
 
-impl DropstitchMcpServer {
+impl ContextLoomMcpServer {
     pub fn new(
         start_dir: PathBuf,
         db_path: Option<PathBuf>,
@@ -188,9 +188,9 @@ impl DropstitchMcpServer {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReadSourceParams {
-    /// Active Dropstitch session ID provided at session start.
+    /// Active ContextLoom session ID provided at session start.
     pub session: String,
-    /// Configured source name from dropstitch.toml.
+    /// Configured source name from contextloom.toml.
     pub name: String,
     /// Bound query parameters matching the configured source template.
     #[serde(default)]
@@ -200,7 +200,7 @@ pub struct ReadSourceParams {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ClaimParams {
-    /// Active Dropstitch session ID provided at session start.
+    /// Active ContextLoom session ID provided at session start.
     pub session: String,
     /// Conclusion text to save (stored as untrusted data).
     pub text: String,
@@ -221,7 +221,7 @@ pub struct ClaimParams {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct RecallParams {
-    /// Active Dropstitch session ID provided at session start.
+    /// Active ContextLoom session ID provided at session start.
     pub session: String,
     /// Filter claims built on specific evidence IDs, claim IDs, or file paths.
     #[serde(default)]
@@ -237,7 +237,7 @@ pub struct RecallParams {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct WhyParams {
-    /// Optional active Dropstitch session ID.
+    /// Optional active ContextLoom session ID.
     #[serde(default)]
     pub session: Option<String>,
     /// Claim ID (with or without leading "c:").
@@ -248,14 +248,14 @@ pub struct WhyParams {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct CheckParams {
-    /// Active Dropstitch session ID to evaluate against current sources.
+    /// Active ContextLoom session ID to evaluate against current sources.
     pub session: String,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct RetractParams {
-    /// Active Dropstitch session ID.
+    /// Active ContextLoom session ID.
     pub session: String,
     /// Claim ID (with or without leading "c:").
     #[serde(alias = "claim_id")]
@@ -267,7 +267,7 @@ pub struct RetractParams {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct IndexWorkspaceParams {
-    /// Optional active Dropstitch session ID.
+    /// Optional active ContextLoom session ID.
     #[serde(default)]
     pub session: Option<String>,
     /// Optional list of specific repo-relative paths to re-index.
@@ -283,7 +283,7 @@ pub struct IndexWorkspaceParams {
 pub struct MapComponentsParams {
     /// Natural-language or symbol query over the indexed codebase component map.
     pub query: String,
-    /// Optional active Dropstitch session ID.
+    /// Optional active ContextLoom session ID.
     #[serde(default)]
     pub session: Option<String>,
     /// Optional component kind filter (e.g. function, struct, file).
@@ -301,10 +301,10 @@ pub struct MapComponentsParams {
 }
 
 #[tool_router(server_handler)]
-impl DropstitchMcpServer {
+impl ContextLoomMcpServer {
     #[tool(
         name = "read_source",
-        description = "Read a configured Postgres or file source through Dropstitch so the read is fingerprinted and tracked in the session."
+        description = "Read a configured Postgres or file source through ContextLoom so the read is fingerprinted and tracked in the session."
     )]
     async fn read_source(
         &self,
@@ -433,19 +433,19 @@ fn tool_err(code: &str, msg: impl Into<String>, next_step: &str) -> CallToolResu
     }))
 }
 
-fn broker_err_result(err: DropstitchError) -> CallToolResult {
+fn broker_err_result(err: ContextLoomError) -> CallToolResult {
     match err {
-        DropstitchError::NoSession => tool_err(
+        ContextLoomError::NoSession => tool_err(
             "no_session",
             "Session missing or expired",
             "Start or refresh a session before calling this tool.",
         ),
-        DropstitchError::Config(msg) => tool_err(
+        ContextLoomError::Config(msg) => tool_err(
             "config_error",
             msg,
-            "Verify dropstitch.toml exists and is valid.",
+            "Verify contextloom.toml exists and is valid.",
         ),
-        DropstitchError::InvalidInput(msg) => tool_err(
+        ContextLoomError::InvalidInput(msg) => tool_err(
             "invalid_input",
             msg,
             "Check tool arguments and try again.",
@@ -453,7 +453,7 @@ fn broker_err_result(err: DropstitchError) -> CallToolResult {
         other => tool_err(
             "broker_error",
             other.to_string(),
-            "Check dropstitch doctor or broker status and retry.",
+            "Check contextloom doctor or broker status and retry.",
         ),
     }
 }
@@ -804,7 +804,7 @@ pub fn resolve_evidence_ref(
 ) -> crate::types::Result<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err(DropstitchError::InvalidInput(
+        return Err(ContextLoomError::InvalidInput(
             "evidence reference must not be empty".to_string(),
         ));
     }
@@ -829,14 +829,14 @@ pub fn resolve_evidence_ref(
     };
 
     let rel = resolved_path.strip_prefix(&canon_root).map_err(|_| {
-        DropstitchError::InvalidInput(format!(
+        ContextLoomError::InvalidInput(format!(
             "path escapes workspace root: {}",
             strip_control_chars(trimmed)
         ))
     })?;
     let rel_posix = path_to_posix(rel);
     if rel_posix.is_empty() {
-        return Err(DropstitchError::InvalidInput(
+        return Err(ContextLoomError::InvalidInput(
             "evidence file path must not point to workspace root directory".to_string(),
         ));
     }

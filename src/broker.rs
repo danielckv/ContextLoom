@@ -16,7 +16,7 @@ use crate::config::Config;
 use crate::store::Store;
 use crate::types::{
     ClaimResult, DEFAULT_BROKER_IDLE_TIMEOUT_S, DEFAULT_PRUNE_BATCH, DEFAULT_SESSION_TTL_S,
-    DropstitchError, LimitsConfig, MAX_BROKER_FRAME_BYTES, MAX_UNIX_SOCK_PATH_BYTES, ObserveStatus,
+    ContextLoomError, LimitsConfig, MAX_BROKER_FRAME_BYTES, MAX_UNIX_SOCK_PATH_BYTES, ObserveStatus,
     RecallMatch, Result, SessionRecord, SourceMeta, StateMode, StateOutcome, WhyReport,
     WorkspaceStats, now_epoch_s, sha256_hex,
 };
@@ -62,10 +62,10 @@ impl BrokerPaths {
                     .unwrap_or_else(|_| workspace_root.to_path_buf())
             }
         });
-        let state_dir = canonical_root.join(".dropstitch");
+        let state_dir = canonical_root.join(".contextloom");
         let db_path = db_override
             .map(Path::to_path_buf)
-            .unwrap_or_else(|| state_dir.join("dropstitch.duckdb"));
+            .unwrap_or_else(|| state_dir.join("contextloom.duckdb"));
         let lock_path = state_dir.join("broker.lock");
         let pid_path = state_dir.join("broker.pid");
         let sock_addr_path = state_dir.join("sock.addr");
@@ -74,7 +74,7 @@ impl BrokerPaths {
         let uses_addr_file = local_sock.as_os_str().as_bytes().len() > MAX_UNIX_SOCK_PATH_BYTES;
         let sock_path = if uses_addr_file {
             let hash = sha256_hex(canonical_root.as_os_str().as_bytes());
-            PathBuf::from(format!("/tmp/dropstitch-{}.sock", &hash[..16]))
+            PathBuf::from(format!("/tmp/contextloom-{}.sock", &hash[..16]))
         } else {
             local_sock
         };
@@ -183,7 +183,7 @@ impl FlockGuard {
             .open(path)?;
         let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) };
         if rc != 0 {
-            return Err(DropstitchError::Io(std::io::Error::last_os_error()));
+            return Err(ContextLoomError::Io(std::io::Error::last_os_error()));
         }
         Ok(Self { file })
     }
@@ -356,7 +356,10 @@ impl BrokerServer {
                     || manual_shutdown.load(Ordering::SeqCst)
                     || (!self.idle_timeout.is_zero() && idle_now >= self.idle_timeout);
                 if still_stop && active_requests.load(Ordering::SeqCst) == 0 {
-                    // Unlink the socket under flock first, then drain any connections queued before unlink.
+                    // Unlink sock.addr and sock under flock first, then drain connections queued before unlink.
+                    if self.paths.uses_addr_file {
+                        let _ = fs::remove_file(&self.paths.sock_addr_path);
+                    }
                     let _ = fs::remove_file(&self.paths.sock_path);
                     loop {
                         match listener.accept() {
@@ -394,10 +397,8 @@ impl BrokerServer {
                         }
                         let _ = store.checkpoint();
                     }
+                    drop(ctx);
                     let _ = fs::remove_file(&self.paths.pid_path);
-                    if self.paths.uses_addr_file {
-                        let _ = fs::remove_file(&self.paths.sock_addr_path);
-                    }
                     break;
                 }
             }
@@ -551,18 +552,18 @@ fn dispatch_request(
     BrokerResponse::failure(req.id, "unknown_op", format!("unknown broker op: {}", req.op))
 }
 
-fn error_to_response(id: String, err: DropstitchError) -> BrokerResponse {
+fn error_to_response(id: String, err: ContextLoomError) -> BrokerResponse {
     let code = match &err {
-        DropstitchError::NoSession => "no_session",
-        DropstitchError::Config(_) => "config_error",
-        DropstitchError::Store(_) => "store_error",
-        DropstitchError::Broker(_) => "broker_error",
-        DropstitchError::Source(_) => "source_error",
-        DropstitchError::Timeout(_) => "timeout",
-        DropstitchError::InvalidInput(_) => "invalid_input",
-        DropstitchError::Unsupported(_) => "unsupported",
-        DropstitchError::Io(_) => "io_error",
-        DropstitchError::Json(_) => "json_error",
+        ContextLoomError::NoSession => "no_session",
+        ContextLoomError::Config(_) => "config_error",
+        ContextLoomError::Store(_) => "store_error",
+        ContextLoomError::Broker(_) => "broker_error",
+        ContextLoomError::Source(_) => "source_error",
+        ContextLoomError::Timeout(_) => "timeout",
+        ContextLoomError::InvalidInput(_) => "invalid_input",
+        ContextLoomError::Unsupported(_) => "unsupported",
+        ContextLoomError::Io(_) => "io_error",
+        ContextLoomError::Json(_) => "json_error",
     };
     BrokerResponse::failure(id, code, err.to_string())
 }
@@ -603,12 +604,12 @@ fn default_limits(ctx: &BrokerContext) -> LimitsConfig {
 fn lock_store(ctx: &BrokerContext) -> Result<std::sync::MutexGuard<'_, Store>> {
     ctx.store
         .lock()
-        .map_err(|_| DropstitchError::Broker("store mutex poisoned".to_string()))
+        .map_err(|_| ContextLoomError::Broker("store mutex poisoned".to_string()))
 }
 
 fn parse_params<T: for<'de> Deserialize<'de>>(params: &Value) -> Result<T> {
     serde_json::from_value(params.clone())
-        .map_err(|e| DropstitchError::InvalidInput(format!("invalid params: {e}")))
+        .map_err(|e| ContextLoomError::InvalidInput(format!("invalid params: {e}")))
 }
 
 #[derive(Deserialize)]
@@ -934,9 +935,9 @@ impl BrokerClient {
                         message: "unknown broker error".to_string(),
                     });
                     if err.code == "no_session" {
-                        return Err(DropstitchError::NoSession);
+                        return Err(ContextLoomError::NoSession);
                     }
-                    return Err(DropstitchError::Broker(format!("{}: {}", err.code, err.message)));
+                    return Err(ContextLoomError::Broker(format!("{}: {}", err.code, err.message)));
                 }
                 Err(e) if attempt == 0 && is_reconnectable(&e) => {
                     self.conn = None;
@@ -946,14 +947,14 @@ impl BrokerClient {
                 Err(e) => return Err(e),
             }
         }
-        Err(last_err.unwrap_or_else(|| DropstitchError::Broker("broker request failed".to_string())))
+        Err(last_err.unwrap_or_else(|| ContextLoomError::Broker("broker request failed".to_string())))
     }
 
     fn send_and_recv(&mut self, frame: &[u8]) -> Result<BrokerResponse> {
         let reader = self
             .conn
             .as_mut()
-            .ok_or_else(|| DropstitchError::Broker("not connected".to_string()))?;
+            .ok_or_else(|| ContextLoomError::Broker("not connected".to_string()))?;
         reader.get_mut().write_all(frame)?;
         reader.get_mut().flush()?;
 
@@ -963,18 +964,18 @@ impl BrokerClient {
             limited.read_until(b'\n', &mut buf)?
         };
         if n == 0 {
-            return Err(DropstitchError::Io(std::io::Error::new(
+            return Err(ContextLoomError::Io(std::io::Error::new(
                 ErrorKind::UnexpectedEof,
                 "broker closed connection",
             )));
         }
         if n > MAX_BROKER_FRAME_BYTES {
-            return Err(DropstitchError::Broker(
+            return Err(ContextLoomError::Broker(
                 "broker response exceeded frame limit".to_string(),
             ));
         }
         let line = std::str::from_utf8(&buf)
-            .map_err(|e| DropstitchError::Broker(format!("invalid UTF-8 from broker: {e}")))?
+            .map_err(|e| ContextLoomError::Broker(format!("invalid UTF-8 from broker: {e}")))?
             .trim();
         let resp: BrokerResponse = serde_json::from_str(line)?;
         Ok(resp)
@@ -1009,7 +1010,7 @@ impl BrokerClient {
             .arg(&self.workspace)
             .arg("--idle-timeout")
             .arg(self.idle_timeout_s.to_string());
-        if self.paths.db_path != self.paths.state_dir.join("dropstitch.duckdb") {
+        if self.paths.db_path != self.paths.state_dir.join("contextloom.duckdb") {
             cmd.arg("--db-path").arg(&self.paths.db_path);
         }
         cmd.stdin(Stdio::null())
@@ -1022,7 +1023,7 @@ impl BrokerClient {
             });
         }
         let mut child = cmd.spawn().map_err(|e| {
-            DropstitchError::Broker(format!("failed to spawn dropstitch broker: {e}"))
+            ContextLoomError::Broker(format!("failed to spawn contextloom broker: {e}"))
         })?;
 
         let deadline = Instant::now() + self.connect_timeout;
@@ -1040,7 +1041,7 @@ impl BrokerClient {
                 if let Ok(stream) = UnixStream::connect(self.paths.active_sock_path()) {
                     return Ok(stream);
                 }
-                return Err(DropstitchError::Broker(format!(
+                return Err(ContextLoomError::Broker(format!(
                     "broker exited immediately with status {status}"
                 )));
             }
@@ -1048,8 +1049,8 @@ impl BrokerClient {
                 std::thread::spawn(move || {
                     let _ = child.wait();
                 });
-                return Err(DropstitchError::Timeout(
-                    "timed out waiting for dropstitch broker socket".to_string(),
+                return Err(ContextLoomError::Timeout(
+                    "timed out waiting for contextloom broker socket".to_string(),
                 ));
             }
             std::thread::sleep(backoff);
@@ -1095,7 +1096,7 @@ impl BrokerClient {
         let val = self.call("issue_ticket", json!({}))?;
         val.get("ticket")
             .and_then(Value::as_i64)
-            .ok_or_else(|| DropstitchError::Broker("missing ticket in response".to_string()))
+            .ok_or_else(|| ContextLoomError::Broker("missing ticket in response".to_string()))
     }
 
     pub fn observe(
@@ -1121,7 +1122,7 @@ impl BrokerClient {
         let status_val = val
             .get("status")
             .cloned()
-            .ok_or_else(|| DropstitchError::Broker("missing status in observe response".to_string()))?;
+            .ok_or_else(|| ContextLoomError::Broker("missing status in observe response".to_string()))?;
         Ok(serde_json::from_value(status_val)?)
     }
 
@@ -1243,10 +1244,10 @@ impl BrokerClient {
     }
 }
 
-fn is_reconnectable(err: &DropstitchError) -> bool {
+fn is_reconnectable(err: &ContextLoomError) -> bool {
     matches!(
         err,
-        DropstitchError::Io(io_err)
+        ContextLoomError::Io(io_err)
             if matches!(
                 io_err.kind(),
                 ErrorKind::UnexpectedEof

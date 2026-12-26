@@ -23,7 +23,7 @@ pub const MAX_BROKER_FRAME_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_UNIX_SOCK_PATH_BYTES: usize = 98;
 
 #[derive(Debug, Error)]
-pub enum DropstitchError {
+pub enum ContextLoomError {
     #[error("config error: {0}")]
     Config(String),
     #[error("store error: {0}")]
@@ -46,7 +46,7 @@ pub enum DropstitchError {
     Json(#[from] serde_json::Error),
 }
 
-pub type Result<T> = std::result::Result<T, DropstitchError>;
+pub type Result<T> = std::result::Result<T, ContextLoomError>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -93,7 +93,7 @@ impl SourceKind {
         match s {
             "file" => Ok(SourceKind::File),
             "postgres" => Ok(SourceKind::Postgres),
-            other => Err(DropstitchError::Store(format!("unknown source kind: {other}"))),
+            other => Err(ContextLoomError::Store(format!("unknown source kind: {other}"))),
         }
     }
 }
@@ -301,7 +301,7 @@ pub fn now_epoch_s() -> i64 {
 pub fn generate_claim_id() -> Result<String> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes)
-        .map_err(|e| DropstitchError::InvalidInput(format!("getrandom failed: {e}")))?;
+        .map_err(|e| ContextLoomError::InvalidInput(format!("getrandom failed: {e}")))?;
     Ok(hex::encode(bytes))
 }
 

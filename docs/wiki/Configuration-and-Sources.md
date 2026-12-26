@@ -1,6 +1,6 @@
 # Configuration and Sources
 
-Dropstitch configures each repository via `dropstitch.toml`. Configuration discovery (`Config::discover` in [src/config.rs](../../src/config.rs)) walks upward from the active working directory until it encounters `dropstitch.toml` or stops at `.git`.
+ContextLoom configures each repository via `contextloom.toml`. Configuration discovery (`Config::discover` in [src/config.rs](../../src/config.rs)) walks upward from the active working directory until it encounters `contextloom.toml` or stops at `.git`.
 
 All sections enforce `deny_unknown_fields`: unknown TOML keys fail validation immediately rather than being silently ignored.
 
@@ -32,12 +32,12 @@ Regex matching semantics:
 
 - `[gate.guard]` entries are wrapped as `^(?:PATTERN)$` and matched against the full normalized tool name (for example `Write`, `Edit`, `mcp__payments__refund`, or `mcp_payments_refund`).
 - `[gate.guard_command]` entries are compiled unanchored and matched against the command string (`Bash` `command`, `run_command` `CommandLine`, or `bash` `input.command`).
-- Any tool call that neither matches a guard pattern nor passes a tracked file read/write hook exits in the pre-socket fast path without dialing `.dropstitch/sock`.
+- Any tool call that neither matches a guard pattern nor passes a tracked file read/write hook exits in the pre-socket fast path without dialing `.contextloom/sock`.
 - In `omp`, `gate.on_unknown = "ask"` maps to `decision = "deny"` because oh-my-pi extension `tool_call` hooks only support allow or block.
 
 ## `[source.NAME]`
 
-Configured sources register named read-only Postgres queries or tracked repository files for the `read_source` MCP tool, parallel `gate_eval` re-checks, and `dropstitch doctor`.
+Configured sources register named read-only Postgres queries or tracked repository files for the `read_source` MCP tool, parallel `gate_eval` re-checks, and `contextloom doctor`.
 
 Source names (`NAME`) must match `^[a-zA-Z0-9_-]{1,64}$`.
 
@@ -94,7 +94,7 @@ path = "migrations/001_init.sql"
 Built-in protections are always enforced regardless of `[files]` settings:
 
 - Paths outside canonical `workspace_root`, relative `..` traversals, and symlinks (live or dangling) targeting outside the repository are rejected (`outside_repo`, `symlink_escape`).
-- `.git` and `.dropstitch` directories are always rejected (`denied_path`).
+- `.git` and `.contextloom` directories are always rejected (`denied_path`).
 - `.env*`, `*.pem`, and `*.key` filenames are always rejected (`secret_file`).
 - Non-regular files (`not_regular_file`) and files larger than `limits.max_file_bytes` (`file_too_large`) are rejected.
 
@@ -134,7 +134,7 @@ Every field under `[limits]` must be strictly greater than `0`.
 
 Loopback HTTP endpoints (`127.0.0.1`, `localhost`, `::1`) bypass system proxy settings automatically ([src/mapper.rs](../../src/mapper.rs)).
 
-## Complete Example `dropstitch.toml`
+## Complete Example `contextloom.toml`
 
 ```toml
 workspace = "billing-service"

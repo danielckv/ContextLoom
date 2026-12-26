@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::types::{
-    DEFAULT_EMBEDDER_NAME, DEFAULT_EMBED_DIM, DropstitchError, LimitsConfig, OnUnknown, Result,
+    DEFAULT_EMBEDDER_NAME, DEFAULT_EMBED_DIM, ContextLoomError, LimitsConfig, OnUnknown, Result,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -147,14 +147,14 @@ impl Default for EmbedderConfig {
 impl Config {
     pub fn from_file(path: &Path) -> Result<Self> {
         let raw = fs::read_to_string(path).map_err(|e| {
-            DropstitchError::Config(format!("failed to read {}: {e}", path.display()))
+            ContextLoomError::Config(format!("failed to read {}: {e}", path.display()))
         })?;
         Self::from_toml_str(&raw)
     }
 
     pub fn from_toml_str(raw: &str) -> Result<Self> {
         let cfg: Self = toml::from_str(raw)
-            .map_err(|e| DropstitchError::Config(format!("invalid dropstitch.toml: {e}")))?;
+            .map_err(|e| ContextLoomError::Config(format!("invalid contextloom.toml: {e}")))?;
         cfg.validate()?;
         Ok(cfg)
     }
@@ -162,7 +162,7 @@ impl Config {
     pub fn discover(start_dir: &Path) -> Result<Option<(PathBuf, Self)>> {
         let mut cur = Some(start_dir);
         while let Some(dir) = cur {
-            let candidate = dir.join("dropstitch.toml");
+            let candidate = dir.join("contextloom.toml");
             if candidate.is_file() {
                 let cfg = Self::from_file(&candidate)?;
                 return Ok(Some((dir.to_path_buf(), cfg)));
@@ -177,7 +177,7 @@ impl Config {
 
     pub fn validate(&self) -> Result<()> {
         if !is_valid_workspace(&self.workspace) {
-            return Err(DropstitchError::Config(format!(
+            return Err(ContextLoomError::Config(format!(
                 "invalid workspace {:?}: must match ^[a-z0-9-]{{1,40}}$",
                 self.workspace
             )));
@@ -188,7 +188,7 @@ impl Config {
 
         for (name, src) in &self.source {
             if !is_valid_source_name(name) {
-                return Err(DropstitchError::Config(format!(
+                return Err(ContextLoomError::Config(format!(
                     "invalid source name {name:?}: must match ^[a-zA-Z0-9_-]{{1,64}}$"
                 )));
             }
@@ -196,18 +196,18 @@ impl Config {
                 SourceConfig::Postgres(pg) => {
                     validate_env_var_name(&pg.dsn_env, &format!("source.{name}.dsn_env"))?;
                     if pg.query.trim().is_empty() {
-                        return Err(DropstitchError::Config(format!(
+                        return Err(ContextLoomError::Config(format!(
                             "source.{name}.query must not be empty"
                         )));
                     }
                     let (_, placeholders) = compile_postgres_query(&pg.query).map_err(|e| {
-                        DropstitchError::Config(format!("source.{name}.query: {e}"))
+                        ContextLoomError::Config(format!("source.{name}.query: {e}"))
                     })?;
                     let expected: BTreeSet<&str> =
                         placeholders.iter().map(String::as_str).collect();
                     let declared: BTreeSet<&str> = pg.params.keys().map(String::as_str).collect();
                     if expected != declared {
-                        return Err(DropstitchError::Config(format!(
+                        return Err(ContextLoomError::Config(format!(
                             "source.{name}: query placeholders {:?} differ from params {:?}",
                             expected, declared
                         )));
@@ -215,7 +215,7 @@ impl Config {
                 }
                 SourceConfig::File(file) => {
                     if file.path.trim().is_empty() {
-                        return Err(DropstitchError::Config(format!(
+                        return Err(ContextLoomError::Config(format!(
                             "source.{name}.path must not be empty"
                         )));
                     }
@@ -224,7 +224,7 @@ impl Config {
         }
 
         if self.index.dim == 0 || self.index.dim > 4096 {
-            return Err(DropstitchError::Config(format!(
+            return Err(ContextLoomError::Config(format!(
                 "index.dim must be between 1 and 4096, got {}",
                 self.index.dim
             )));
@@ -234,14 +234,14 @@ impl Config {
             "builtin-hash-v1" => {}
             "http" => {
                 let endpoint = self.index.embedder.endpoint.as_deref().ok_or_else(|| {
-                    DropstitchError::Config(
+                    ContextLoomError::Config(
                         "index.embedder.endpoint is required when kind = \"http\"".to_string(),
                     )
                 })?;
                 validate_http_endpoint(endpoint)?;
             }
             other => {
-                return Err(DropstitchError::Config(format!(
+                return Err(ContextLoomError::Config(format!(
                     "unsupported index.embedder.kind {other:?}: expected \"builtin-hash-v1\" or \"http\""
                 )));
             }
@@ -251,7 +251,7 @@ impl Config {
             validate_env_var_name(api_key_env, "index.embedder.api_key_env")?;
         }
         if self.index.embedder.timeout_ms == 0 {
-            return Err(DropstitchError::Config(
+            return Err(ContextLoomError::Config(
                 "index.embedder.timeout_ms must be > 0".to_string(),
             ));
         }
@@ -266,7 +266,7 @@ impl Config {
             .into_iter()
             .map(|p| {
                 Regex::new(&format!("^(?:{p})$"))
-                    .map_err(|e| DropstitchError::Config(format!("invalid guard regex {p:?}: {e}")))
+                    .map_err(|e| ContextLoomError::Config(format!("invalid guard regex {p:?}: {e}")))
             })
             .collect()
     }
@@ -278,7 +278,7 @@ impl Config {
             .into_iter()
             .map(|p| {
                 Regex::new(p).map_err(|e| {
-                    DropstitchError::Config(format!("invalid guard_command regex {p:?}: {e}"))
+                    ContextLoomError::Config(format!("invalid guard_command regex {p:?}: {e}"))
                 })
             })
             .collect()
@@ -304,14 +304,14 @@ fn is_valid_source_name(name: &str) -> bool {
 pub fn validate_env_var_name(value: &str, field: &str) -> Result<()> {
     let mut bytes = value.bytes();
     let Some(first) = bytes.next() else {
-        return Err(DropstitchError::Config(format!(
+        return Err(ContextLoomError::Config(format!(
             "{field} must not be empty"
         )));
     };
     let valid_first = first.is_ascii_alphabetic() || first == b'_';
     let valid_rest = bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_');
     if !valid_first || !valid_rest || value.len() > 128 {
-        return Err(DropstitchError::Config(format!(
+        return Err(ContextLoomError::Config(format!(
             "{field} must be an environment variable name (never a URL or credential), got {value:?}"
         )));
     }
@@ -323,13 +323,13 @@ fn validate_http_endpoint(endpoint: &str) -> Result<()> {
         .strip_prefix("http://")
         .or_else(|| endpoint.strip_prefix("https://"))
         .ok_or_else(|| {
-            DropstitchError::Config(format!(
+            ContextLoomError::Config(format!(
                 "index.embedder.endpoint must start with http:// or https://, got {endpoint:?}"
             ))
         })?;
     let authority = rest.split('/').next().unwrap_or("");
     if authority.is_empty() || authority.contains('@') {
-        return Err(DropstitchError::Config(
+        return Err(ContextLoomError::Config(
             "index.embedder.endpoint must have a host and must not embed credentials".to_string(),
         ));
     }
@@ -354,18 +354,18 @@ fn validate_limits(limits: &LimitsConfig) -> Result<()> {
     ];
     for (name, val) in checks {
         if val == 0 {
-            return Err(DropstitchError::Config(format!(
+            return Err(ContextLoomError::Config(format!(
                 "limits.{name} must be > 0"
             )));
         }
     }
     if limits.claim_ttl_s <= 0 {
-        return Err(DropstitchError::Config(
+        return Err(ContextLoomError::Config(
             "limits.claim_ttl_s must be > 0".to_string(),
         ));
     }
     if limits.session_ttl_s <= 0 {
-        return Err(DropstitchError::Config(
+        return Err(ContextLoomError::Config(
             "limits.session_ttl_s must be > 0".to_string(),
         ));
     }
@@ -381,7 +381,7 @@ fn validate_guard_patterns(patterns: &GuardPatterns, section: &str) -> Result<()
     ] {
         for pat in list {
             Regex::new(pat).map_err(|e| {
-                DropstitchError::Config(format!("{section}.{key} invalid regex {pat:?}: {e}"))
+                ContextLoomError::Config(format!("{section}.{key} invalid regex {pat:?}: {e}"))
             })?;
         }
     }
@@ -401,7 +401,7 @@ pub fn compile_postgres_query(query: &str) -> Result<(String, Vec<String>)> {
     while i < bytes.len() {
         if bytes[i] == b'%' {
             if i + 1 >= bytes.len() {
-                return Err(DropstitchError::Config(
+                return Err(ContextLoomError::Config(
                     "trailing '%' in query template".to_string(),
                 ));
             }
@@ -413,19 +413,19 @@ pub fn compile_postgres_query(query: &str) -> Result<(String, Vec<String>)> {
             if bytes[i + 1] == b'(' {
                 let start = i + 2;
                 let Some(close_rel) = bytes[start..].iter().position(|&b| b == b')') else {
-                    return Err(DropstitchError::Config(
+                    return Err(ContextLoomError::Config(
                         "unclosed '%(' placeholder in query template".to_string(),
                     ));
                 };
                 let end = start + close_rel;
                 if end + 1 >= bytes.len() || bytes[end + 1] != b's' {
-                    return Err(DropstitchError::Config(
+                    return Err(ContextLoomError::Config(
                         "placeholder must end with ')s' in query template".to_string(),
                     ));
                 }
                 let name = &query[start..end];
                 if !is_valid_param_name(name) {
-                    return Err(DropstitchError::Config(format!(
+                    return Err(ContextLoomError::Config(format!(
                         "invalid placeholder name {name:?} in query template"
                     )));
                 }
@@ -443,12 +443,12 @@ pub fn compile_postgres_query(query: &str) -> Result<(String, Vec<String>)> {
                 continue;
             }
             let snippet = &query[i..(i + 2).min(query.len())];
-            return Err(DropstitchError::Config(format!(
+            return Err(ContextLoomError::Config(format!(
                 "positional or unsupported placeholder {snippet:?}; use %(name)s or %%"
             )));
         }
         let ch = query[i..].chars().next().ok_or_else(|| {
-            DropstitchError::Config("invalid UTF-8 boundary in query".to_string())
+            ContextLoomError::Config("invalid UTF-8 boundary in query".to_string())
         })?;
         out.push(ch);
         i += ch.len_utf8();

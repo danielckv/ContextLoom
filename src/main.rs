@@ -1,5 +1,5 @@
-use dropstitch::broker::BrokerServer;
-use dropstitch::types::{DEFAULT_BROKER_IDLE_TIMEOUT_S, DropstitchError, Result};
+use contextloom::broker::BrokerServer;
+use contextloom::types::{DEFAULT_BROKER_IDLE_TIMEOUT_S, ContextLoomError, Result};
 use std::path::PathBuf;
 use std::process;
 use std::time::Duration;
@@ -9,7 +9,7 @@ fn main() {
     match run(&args) {
         Ok(code) => process::exit(code),
         Err(err) => {
-            eprintln!("dropstitch: {err}");
+            eprintln!("contextloom: {err}");
             process::exit(1);
         }
     }
@@ -23,23 +23,23 @@ fn run(args: &[String]) -> Result<i32> {
     let rest = &args[1..];
     match cmd {
         "broker" => run_broker(rest),
-        "mcp" => dropstitch::mcp::cli_main(rest),
-        "hook" => dropstitch::hooks::cli_main(rest),
-        "map" => dropstitch::mapper::cli_map(rest),
-        "index" => dropstitch::mapper::cli_index(rest),
-        "why" => dropstitch::gate::cli_why(rest),
-        "watch" => dropstitch::gate::cli_watch(rest),
-        "demo" => dropstitch::gate::cli_demo(rest),
-        "doctor" => dropstitch::gate::cli_doctor(rest),
+        "mcp" => contextloom::mcp::cli_main(rest),
+        "hook" => contextloom::hooks::cli_main(rest),
+        "map" => contextloom::mapper::cli_map(rest),
+        "index" => contextloom::mapper::cli_index(rest),
+        "why" => contextloom::gate::cli_why(rest),
+        "watch" => contextloom::gate::cli_watch(rest),
+        "demo" => contextloom::gate::cli_demo(rest),
+        "doctor" => contextloom::gate::cli_doctor(rest),
         "--version" | "-V" | "version" => {
-            println!("dropstitch {}", env!("CARGO_PKG_VERSION"));
+            println!("contextloom {}", env!("CARGO_PKG_VERSION"));
             Ok(0)
         }
         "--help" | "-h" | "help" => {
             print_usage();
             Ok(0)
         }
-        other => Err(DropstitchError::InvalidInput(format!(
+        other => Err(ContextLoomError::InvalidInput(format!(
             "unknown subcommand: {other}"
         ))),
     }
@@ -57,41 +57,41 @@ fn run_broker(args: &[String]) -> Result<i32> {
             "--workspace-root" => {
                 i += 1;
                 let val = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--workspace-root requires a path".to_string())
+                    ContextLoomError::InvalidInput("--workspace-root requires a path".to_string())
                 })?;
                 workspace_root = PathBuf::from(val);
             }
             "--db-path" => {
                 i += 1;
                 let val = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--db-path requires a path".to_string())
+                    ContextLoomError::InvalidInput("--db-path requires a path".to_string())
                 })?;
                 db_path = Some(PathBuf::from(val));
             }
             "--workspace" => {
                 i += 1;
                 let val = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--workspace requires a name".to_string())
+                    ContextLoomError::InvalidInput("--workspace requires a name".to_string())
                 })?;
                 workspace = Some(val.clone());
             }
             "--idle-timeout" => {
                 i += 1;
                 let val = args.get(i).ok_or_else(|| {
-                    DropstitchError::InvalidInput("--idle-timeout requires seconds".to_string())
+                    ContextLoomError::InvalidInput("--idle-timeout requires seconds".to_string())
                 })?;
                 idle_timeout_s = val.parse::<u64>().map_err(|e| {
-                    DropstitchError::InvalidInput(format!("invalid --idle-timeout {val:?}: {e}"))
+                    ContextLoomError::InvalidInput(format!("invalid --idle-timeout {val:?}: {e}"))
                 })?;
             }
             "--help" | "-h" => {
                 eprintln!(
-                    "Usage: dropstitch broker [--workspace-root DIR] [--db-path FILE] [--workspace NAME] [--idle-timeout SECS]"
+                    "Usage: contextloom broker [--workspace-root DIR] [--db-path FILE] [--workspace NAME] [--idle-timeout SECS]"
                 );
                 return Ok(0);
             }
             other => {
-                return Err(DropstitchError::InvalidInput(format!(
+                return Err(ContextLoomError::InvalidInput(format!(
                     "unknown broker option: {other}"
                 )));
             }
@@ -112,6 +112,6 @@ fn run_broker(args: &[String]) -> Result<i32> {
 
 fn print_usage() {
     eprintln!(
-        "Usage: dropstitch <mcp|hook|map|index|why|watch|demo|doctor|broker|--version|--help> [args...]"
+        "Usage: contextloom <mcp|hook|map|index|why|watch|demo|doctor|broker|--version|--help> [args...]"
     );
 }

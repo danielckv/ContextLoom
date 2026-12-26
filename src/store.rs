@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::types::{
-    BasisItem, ClaimRecord, ClaimResult, ClaimState, DropstitchError, EventRecord, LimitsConfig,
+    BasisItem, ClaimRecord, ClaimResult, ClaimState, ContextLoomError, EventRecord, LimitsConfig,
     MAX_EVENT_LOG_ROWS, ObserveStatus, RecallMatch, Result, SessionRecord, SourceKind, SourceMeta,
     StateEntry, StateMode, StateOutcome, WhyBasisEntry, WhyReport, WorkspaceStats, claim_node_id,
     normalize_claim_id, now_epoch_s,
@@ -187,12 +187,12 @@ impl Store {
         now_epoch: i64,
     ) -> Result<()> {
         if session_id.is_empty() {
-            return Err(DropstitchError::InvalidInput(
+            return Err(ContextLoomError::InvalidInput(
                 "session_id must not be empty".to_string(),
             ));
         }
         if ttl_s <= 0 {
-            return Err(DropstitchError::InvalidInput(
+            return Err(ContextLoomError::InvalidInput(
                 "session ttl_s must be > 0".to_string(),
             ));
         }
@@ -306,7 +306,7 @@ impl Store {
         now_epoch: i64,
     ) -> Result<ObserveStatus> {
         if node_id.is_empty() {
-            return Err(DropstitchError::InvalidInput(
+            return Err(ContextLoomError::InvalidInput(
                 "node_id must not be empty".to_string(),
             ));
         }
@@ -346,7 +346,7 @@ impl Store {
             let sid = session_id.unwrap_or_default();
             if !require_active_session_tx(&tx, ws, sid, now_epoch)? {
                 tx.commit().map_err(map_duckdb_err)?;
-                return Err(DropstitchError::NoSession);
+                return Err(ContextLoomError::NoSession);
             }
         }
 
@@ -449,7 +449,7 @@ impl Store {
     ) -> Result<ClaimResult> {
         let cid = normalize_claim_id(claim_id);
         if cid.is_empty() {
-            return Err(DropstitchError::InvalidInput(
+            return Err(ContextLoomError::InvalidInput(
                 "claim_id must not be empty".to_string(),
             ));
         }
@@ -1251,7 +1251,7 @@ impl Store {
             session_ttl_s,
             now_epoch,
         )? {
-            StateOutcome::NoSession => Err(DropstitchError::NoSession),
+            StateOutcome::NoSession => Err(ContextLoomError::NoSession),
             StateOutcome::Claims(entries) => {
                 let mut by_id: BTreeMap<String, StateEntry> =
                     entries.into_iter().map(|e| (e.id.clone(), e)).collect();
@@ -1706,8 +1706,8 @@ impl EvalAcc {
     }
 }
 
-fn map_duckdb_err(e: duckdb::Error) -> DropstitchError {
-    DropstitchError::Store(e.to_string())
+fn map_duckdb_err(e: duckdb::Error) -> ContextLoomError {
+    ContextLoomError::Store(e.to_string())
 }
 
 fn ensure_meta_tx(tx: &Transaction<'_>, ws: &str) -> Result<()> {

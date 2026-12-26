@@ -5,7 +5,7 @@ subsystem: "storage-and-broker"
 status: "implemented"
 last_synced_commit: "unborn"
 owners:
-  - "dropstitch-maintainers"
+  - "contextloom-maintainers"
 touched_paths:
   - "src/store.rs"
   - "src/broker.rs"
@@ -27,15 +27,15 @@ related_docs:
 
 ## 1. Executive Scope & System Boundaries
 
-- **Responsibility:** Owns the embedded DuckDB persistence layer (source-lineage graph, session read sets, event log, and `FLOAT[256]` component-map tables), the single-writer `.dropstitch/sock` Unix-socket broker, file and pure-Rust Postgres source runners, parallel `gate_eval` re-checking, structural/vectorized component mapping, the 8-tool `rmcp` stdio MCP server, and pre-socket fast-path hook adapters (`claude`, `agy`, `omp`).
-- **Entry Points:** `src/main.rs:run` ([src/main.rs#L18-L49](../../src/main.rs#L18-L49)), `src/store.rs:Store` ([src/store.rs#L126](../../src/store.rs#L126)), `src/broker.rs:{BrokerServer, BrokerClient}` ([src/broker.rs#L227](../../src/broker.rs#L227), [L860](../../src/broker.rs#L860)), `src/mcp.rs:DropstitchMcpServer` ([src/mcp.rs#L153](../../src/mcp.rs#L153)), `src/hooks.rs:cli_main` ([src/hooks.rs#L68](../../src/hooks.rs#L68)), `src/gate.rs:{handle_broker_op, cli_why, cli_watch, cli_demo, cli_doctor}` ([src/gate.rs#L29](../../src/gate.rs#L29)), and `src/mapper.rs:{handle_broker_op, cli_map, cli_index}` ([src/mapper.rs#L140](../../src/mapper.rs#L140)).
+- **Responsibility:** Owns the embedded DuckDB persistence layer (source-lineage graph, session read sets, event log, and `FLOAT[256]` component-map tables), the single-writer `.contextloom/sock` Unix-socket broker, file and pure-Rust Postgres source runners, parallel `gate_eval` re-checking, structural/vectorized component mapping, the 8-tool `rmcp` stdio MCP server, and pre-socket fast-path hook adapters (`claude`, `agy`, `omp`).
+- **Entry Points:** `src/main.rs:run` ([src/main.rs#L18-L49](../../src/main.rs#L18-L49)), `src/store.rs:Store` ([src/store.rs#L126](../../src/store.rs#L126)), `src/broker.rs:{BrokerServer, BrokerClient}` ([src/broker.rs#L227](../../src/broker.rs#L227), [L860](../../src/broker.rs#L860)), `src/mcp.rs:ContextLoomMcpServer` ([src/mcp.rs#L153](../../src/mcp.rs#L153)), `src/hooks.rs:cli_main` ([src/hooks.rs#L68](../../src/hooks.rs#L68)), `src/gate.rs:{handle_broker_op, cli_why, cli_watch, cli_demo, cli_doctor}` ([src/gate.rs#L29](../../src/gate.rs#L29)), and `src/mapper.rs:{handle_broker_op, cli_map, cli_index}` ([src/mapper.rs#L140](../../src/mapper.rs#L140)).
 - **Upstream Consumers:** Agent hook plugins (`plugins/claude/`, `plugins/agy/`, `plugins/omp/`), stdio MCP clients, and interactive/CI CLI invocations (`broker`, `mcp`, `hook`, `map`, `index`, `why`, `watch`, `demo`, `doctor`).
 - **Downstream Dependencies:** Embedded DuckDB `v2.0.1` (`duckdb 1.20001.0` `bundled`), `rmcp 3.17.0` (`transport-io`), `tokio-postgres 0.7.19` + `tokio-postgres-rustls 0.14.0` + `rustls 0.23.49` (`ring`), `ureq 3.6.0` (optional HTTP embeddings), `walkdir 2`, `libc::flock`, and POSIX Unix domain sockets.
 
 ### Explicit Non-Goals
 
 - **Non-Goal 1:** Does not execute external Postgres queries, file hashing, or HTTP embedding requests while holding `BrokerContext.store` (`Mutex<Store>`); all external I/O executes outside the DuckDB lock.
-- **Non-Goal 2:** Does not replicate state across hosts or listen on TCP sockets; `.dropstitch/sock` is strictly local to one machine and repository root.
+- **Non-Goal 2:** Does not replicate state across hosts or listen on TCP sockets; `.contextloom/sock` is strictly local to one machine and repository root.
 - **Non-Goal 3:** Does not grant shell/tool permissions on pass-through (`PreToolUse` returns `{}`) or execute write SQL templates (rejected both statically by `validate_readonly_sql_template` and server-side by `BEGIN READ ONLY`).
 
 ## 2. Architecture & Dataflow Topology
@@ -49,7 +49,7 @@ flowchart LR
     MCP["Stdio MCP Server\n(src/mcp.rs:rmcp)"] -->|"BrokerClient"| Conn["BrokerServer Worker\n(src/broker.rs:handle_connection)"]
     Hooks -->|"Guarded / Read-Write\nBrokerClient"| Conn
     CLI["CLI: map / index / why / watch / doctor"] -->|"BrokerClient"| Conn
-    Conn -->|"Built-in ops"| Store[("Mutex lock\nStore (src/store.rs)\n.dropstitch/dropstitch.duckdb")]
+    Conn -->|"Built-in ops"| Store[("Mutex lock\nStore (src/store.rs)\n.contextloom/contextloom.duckdb")]
     Conn -->|"gate::handle_broker_op"| Gate["Gate & Sources\n(src/gate.rs + src/sources.rs)"]
     Conn -->|"mapper::handle_broker_op"| Mapper["Vector Component Mapper\n(src/mapper.rs)"]
     Gate -->|"Outside lock: 8-thread\nPG / File checks"| ExtIO["Postgres (rustls) & Repo Files"]
@@ -66,7 +66,7 @@ stateDiagram-v2
     Disconnected --> Connecting: BrokerClient::call()
     Connecting --> Connected: UnixStream::connect succeeds
     Connecting --> Spawning: ENOENT or ECONNREFUSED
-    Spawning --> Polling: FlockGuard + setsid spawn dropstitch broker
+    Spawning --> Polling: FlockGuard + setsid spawn contextloom broker
     Polling --> Connected: connect backoff 5ms..25ms <= 1500ms
     Polling --> Failed: child exits or connect_timeout
     Connected --> Serving: NDJSON request/response loop
@@ -84,14 +84,14 @@ stateDiagram-v2
 | Entity / Struct | Source Location | Concurrency Semantics | Lifecycle / Ownership |
 | :--- | :--- | :--- | :--- |
 | `Store` | [src/store.rs#L126](../../src/store.rs#L126) | Single-owner RW `duckdb::Connection`; serialized via `Mutex<Store>` | Owned by `BrokerContext` for broker lifetime |
-| `BrokerPaths` | [src/broker.rs#L43](../../src/broker.rs#L43) | Immutable value type after resolution | Derived from canonical `workspace_root`; swaps to `/tmp/dropstitch-<hash16>.sock` + `.dropstitch/sock.addr` when local path `> 98` bytes |
+| `BrokerPaths` | [src/broker.rs#L43](../../src/broker.rs#L43) | Immutable value type after resolution | Derived from canonical `workspace_root`; swaps to `/tmp/contextloom-<hash16>.sock` + `.contextloom/sock.addr` when local path `> 98` bytes |
 | `BrokerContext` | [src/broker.rs#L159](../../src/broker.rs#L159) | Shared via `Arc<BrokerContext>`; `store: Mutex<Store>` | Created once in `BrokerServer::serve` |
-| `BrokerServer` | [src/broker.rs#L227](../../src/broker.rs#L227) | `poll(50ms)` accept loop; spawns `std::thread` per client connection | Detached daemon process (`setsid`) or foreground `dropstitch broker` |
-| `FlockGuard` | [src/broker.rs#L169](../../src/broker.rs#L169) | Exclusive OS file lock (`libc::flock(LOCK_EX)`) on `.dropstitch/broker.lock` | Held during client auto-spawn and server shutdown unlink/drain |
+| `BrokerServer` | [src/broker.rs#L227](../../src/broker.rs#L227) | `poll(50ms)` accept loop; spawns `std::thread` per client connection | Detached daemon process (`setsid`) or foreground `contextloom broker` |
+| `FlockGuard` | [src/broker.rs#L169](../../src/broker.rs#L169) | Exclusive OS file lock (`libc::flock(LOCK_EX)`) on `.contextloom/broker.lock` | Held during client auto-spawn and server shutdown unlink/drain |
 | `ActiveRequestGuard` | [src/broker.rs#L200](../../src/broker.rs#L200) | `AtomicUsize` in-flight counter + `Mutex<Instant>` activity timestamp | Stack-scoped per NDJSON request |
 | `BrokerClient` | [src/broker.rs#L860](../../src/broker.rs#L860) | Mutable `&mut self` connection cache (`Option<BufReader<UnixStream>>`) | Per-caller client; retries once on EOF/BrokenPipe |
 | `EvalAcc` | [src/store.rs#L1666](../../src/store.rs#L1666) | Stack-local accumulator inside `state_at` / `get_why` | Ephemeral per claim evaluation |
-| `DropstitchMcpServer` | [src/mcp.rs#L153](../../src/mcp.rs#L153) | Async Tokio `rmcp` handler wrapping `Arc<Mutex<McpState>>` via `spawn_blocking` | Long-lived stdio MCP process |
+| `ContextLoomMcpServer` | [src/mcp.rs#L153](../../src/mcp.rs#L153) | Async Tokio `rmcp` handler wrapping `Arc<Mutex<McpState>>` via `spawn_blocking` | Long-lived stdio MCP process |
 | `ExtractedComponent` / `IndexSummary` | [src/mapper.rs#L59-L80](../../src/mapper.rs#L59-L80) | Immutable value structs built outside `Mutex<Store>` | Ephemeral per file/workspace index pass |
 | `FileFingerprint` / `PostgresResult` | [src/sources.rs#L89-L244](../../src/sources.rs#L89-L244) | Built outside `Mutex<Store>` by parallel re-check threads | Ephemeral per `read_source` / `observe_file` / `gate_eval` |
 
@@ -116,22 +116,22 @@ stateDiagram-v2
 - **Broker & Lock Discipline:** `BrokerServer::serve` ([src/broker.rs#L272-L408](../../src/broker.rs#L272-L408)) polls the non-blocking `UnixListener` every `50 ms` and spawns one OS thread per stream (`handle_connection`). Operations never perform external I/O while holding `BrokerContext.store: Mutex<Store>`:
   - **`gate_eval` ([src/gate.rs#L261-L441](../../src/gate.rs#L261-L441)):** Acquires `store` to read `StateMode::Sources`, `SourceMeta`, and initial tickets, RELEASES `store` across `run_parallel_rechecks` (bounded to `min(items, limits.parallel_checks)` threads with per-source `source_timeout_ms` capped by `gate_timeout_ms`), then re-acquires `store` for `observe_at(..., session=None, ttl=0)` (retrying `ObserveStatus::Retry` up to 3 rounds) and `StateMode::Gate`.
   - **`index_workspace` ([src/mapper.rs#L494-L578](../../src/mapper.rs#L494-L578)):** Acquires `store` briefly to issue a pre-scan ticket, align `components` vector dimension (`ensure_components_dim`), and read `component_files` cache; RELEASES `store` for `walkdir`, `git check-ignore`, `SHA-256`, structural parsing, and `builtin-hash-v1` or batched `ureq` HTTP embeddings (`HTTP_EMBED_BATCH_SIZE = 32`); then re-acquires `store` to apply the atomic DuckDB transaction and update tracked `nodes_now` entries (`sync_tracked_file_node_tx`) without touching `session_reads`.
-- **Hook Pre-Socket Fast-Path ([src/hooks.rs#L144-L241](../../src/hooks.rs#L144-L241)):** Evaluates JSON parsing, `Config::discover`, `is_dropstitch_own_tool`, `[gate.guard]` / `[gate.guard_command]` matching, and `PostToolUse`/`tool_result` error + file-tool filters BEFORE opening `.dropstitch/sock`. Unguarded calls or missing configs exit immediately with `{}`.
+- **Hook Pre-Socket Fast-Path ([src/hooks.rs#L144-L241](../../src/hooks.rs#L144-L241)):** Evaluates JSON parsing, `Config::discover`, `is_contextloom_own_tool`, `[gate.guard]` / `[gate.guard_command]` matching, and `PostToolUse`/`tool_result` error + file-tool filters BEFORE opening `.contextloom/sock`. Unguarded calls or missing configs exit immediately with `{}`.
 - **Read-Ticket Ordering:** `issue_ticket` ([src/store.rs#L266-L271](../../src/store.rs#L266-L271)) allocates a monotonic sequence number before any external read; `observe_at` ([src/store.rs#L297-L407](../../src/store.rs#L297-L407)) returns `ObserveStatus::Retry` without writing `nodes_now` or `session_reads` whenever `cur_fp != fingerprint` and `ticket <= applied_seq`.
 - **Backpressure & Framing Ceilings:**
   - `MAX_BROKER_FRAME_BYTES = 4 MiB` ([src/types.rs#L22](../../src/types.rs#L22)) enforced on both server and client `read_until(b'\n')`.
-  - `MAX_UNIX_SOCK_PATH_BYTES = 98` ([src/types.rs#L23](../../src/types.rs#L23)): `BrokerPaths::resolve` falls back to `/tmp/dropstitch-<sha256[:16]>.sock` and writes `.dropstitch/sock.addr` atomically.
+  - `MAX_UNIX_SOCK_PATH_BYTES = 98` ([src/types.rs#L23](../../src/types.rs#L23)): `BrokerPaths::resolve` falls back to `/tmp/contextloom-<sha256[:16]>.sock` and writes `.contextloom/sock.addr` atomically.
   - `connect_timeout = 1500 ms` with backoff `5 ms -> 25 ms` ([src/broker.rs#L877](../../src/broker.rs#L877), [L1028-L1057](../../src/broker.rs#L1028-L1057)).
   - `DEFAULT_BROKER_IDLE_TIMEOUT_S = 30`, `DEFAULT_PRUNE_BATCH = 100`, `MAX_EVENT_LOG_ROWS = 10_000`, `MAX_SEARCH_LIMIT = 100`.
 
 ## 5. Edge Cases, Failure Modes & Recovery Matrix
 
 > **Critical Failure Invariant**
-> Before unlinking `.dropstitch/sock` on idle timeout or `SIGTERM`/`SIGINT`, `BrokerServer::serve` MUST acquire `FlockGuard` on `.dropstitch/broker.lock`, unlink the socket, drain already-queued listener connections, join worker threads, run `prune_at` across all workspaces, and execute DuckDB `CHECKPOINT;` ([src/broker.rs#L363-L404](../../src/broker.rs#L363-L404)).
+> On idle timeout, `op=shutdown`, or `SIGTERM`/`SIGINT`, `BrokerServer::serve` MUST acquire `FlockGuard` on `.contextloom/broker.lock`, unlink `.contextloom/sock.addr` (when active) and `.contextloom/sock`, drain already-queued listener connections, join worker threads, run `prune_at` across all workspaces, execute DuckDB `CHECKPOINT;`, drop the `Store` handle, and unlink `.contextloom/broker.pid` ([src/broker.rs#L351-L403](../../src/broker.rs#L351-L403)).
 
 | Failure Trigger | Detection Mechanism | Blast Radius | Automated Mitigation / Fallback |
 | :--- | :--- | :--- | :--- |
-| Broker not running (`ENOENT` / `ECONNREFUSED`) | `UnixStream::connect` fails in `BrokerClient::connect_or_spawn` | Single caller waits up to `1500 ms` | Acquire `FlockGuard`, re-check socket, unlink stale file, spawn detached `dropstitch broker`, poll connect |
+| Broker not running (`ENOENT` / `ECONNREFUSED`) | `UnixStream::connect` fails in `BrokerClient::connect_or_spawn` | Single caller waits up to `1500 ms` | Acquire `FlockGuard`, re-check socket, unlink stale file, spawn detached `contextloom broker`, poll connect |
 | Broker killed (`SIGKILL`) mid-session | `UnexpectedEof`, `BrokenPipe`, `ConnectionReset`, or `ConnectionAborted` in `send_and_recv` | In-flight request retries once | `BrokerClient::call` drops cached stream, respawns broker, and retries request once ([src/broker.rs#L941-L945](../../src/broker.rs#L941-L945)) |
 | Slow or unreachable source during `gate_eval` | Deadline `gate_timeout_ms` or `source_timeout_ms` / connect error in `run_parallel_rechecks` | Single unverified source | Record `UnknownSourceRecord` (`timeout` / `unreachable`) and evaluate `gate.on_unknown` (`ask \| deny \| allow`); stalled worker threads are not joined past `gate_deadline` |
 | Overlapping older external read | `cur_fp != fingerprint` and `ticket <= applied_seq` in `Store::observe_at` | Single observation | Return `ObserveStatus::Retry` with zero DB writes; `read_source`/`observe_file`/`gate_eval` retry up to 3 rounds |
@@ -142,10 +142,10 @@ stateDiagram-v2
 
 ## 6. Observability & Operational Telemetry
 
-- **CLI Diagnostics (`dropstitch doctor` / `doctor_info` op):** [src/gate.rs#L948-L980](../../src/gate.rs#L948-L980) and [L1409-L1570](../../src/gate.rs#L1409-L1570) report DuckDB version, `dropstitch.toml` validity, `WorkspaceStats` (`active_claims`, `total_claims`, `sources`, `active_sessions`, `events`, `components`), `component_index_meta` (`embedder`, `embed_dim`), and live file/Postgres source health checks.
-- **Live Watcher (`dropstitch watch` / `watch_tick` op):** [src/gate.rs#L859-L946](../../src/gate.rs#L859-L946) and [L1104-L1226](../../src/gate.rs#L1104-L1226) periodically prunes expired claims and re-checks live tracked sources in parallel, reporting `CHANGED` and `UNKNOWN` transitions cleanly on `SIGINT`/`SIGTERM`.
+- **CLI Diagnostics (`contextloom doctor` / `doctor_info` op):** [src/gate.rs#L948-L980](../../src/gate.rs#L948-L980) and [L1409-L1570](../../src/gate.rs#L1409-L1570) report DuckDB version, `contextloom.toml` validity, `WorkspaceStats` (`active_claims`, `total_claims`, `sources`, `active_sessions`, `events`, `components`), `component_index_meta` (`embedder`, `embed_dim`), and live file/Postgres source health checks.
+- **Live Watcher (`contextloom watch` / `watch_tick` op):** [src/gate.rs#L859-L946](../../src/gate.rs#L859-L946) and [L1104-L1226](../../src/gate.rs#L1104-L1226) periodically prunes expired claims and re-checks live tracked sources in parallel, reporting `CHANGED` and `UNKNOWN` transitions cleanly on `SIGINT`/`SIGTERM`.
 - **Audit Event Log:** `Store::list_recent_events` ([src/store.rs#L1547-L1572](../../src/store.rs#L1547-L1572)) queries `events` (`changed`, `claimed`, `retracted`) filtered by workspace; `Store::get_why` ([src/store.rs#L1380-L1493](../../src/store.rs#L1380-L1493)) returns up to 50 recent events for a claim and its basis nodes.
 - **Runtime Files & Liveness Probe:**
-  - `.dropstitch/broker.pid`: active broker PID written on bind and removed on clean shutdown.
-  - `.dropstitch/sock.addr`: resolved `/tmp/dropstitch-*.sock` path when local path exceeds `98` bytes.
+  - `.contextloom/broker.pid`: active broker PID written on bind and removed on clean shutdown.
+  - `.contextloom/sock.addr`: resolved `/tmp/contextloom-*.sock` path when local path exceeds `98` bytes.
   - `BrokerClient::ping` (`op = "ping"`): returns `{"pong": true, "pid": <u32>}` ([src/broker.rs#L577](../../src/broker.rs#L577)).

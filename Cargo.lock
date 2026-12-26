@@ -389,6 +389,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "contextloom"
+version = "0.1.0"
+dependencies = [
+ "duckdb",
+ "getrandom 0.4.4",
+ "hex",
+ "libc",
+ "postgres",
+ "regex",
+ "rmcp",
+ "rustls",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-postgres",
+ "tokio-postgres-rustls",
+ "toml",
+ "ureq",
+ "walkdir",
+ "webpki-roots",
+]
+
+[[package]]
 name = "cookie"
 version = "0.18.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -568,33 +595,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4b8a88685455ed29a21542a33abd9cb6510b6b129abadabdcef0f4c55bc8f61"
 dependencies = [
  "litrs",
-]
-
-[[package]]
-name = "dropstitch"
-version = "0.1.0"
-dependencies = [
- "duckdb",
- "getrandom 0.4.4",
- "hex",
- "libc",
- "postgres",
- "regex",
- "rmcp",
- "rustls",
- "rustls-native-certs",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror",
- "tokio",
- "tokio-postgres",
- "tokio-postgres-rustls",
- "toml",
- "ureq",
- "walkdir",
- "webpki-roots",
 ]
 
 [[package]]

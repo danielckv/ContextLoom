@@ -1,9 +1,9 @@
 ---
-name: dropstitch
+name: contextloom
 description: Shared memory across agents. Use before relying on an earlier conclusion, after reaching one worth sharing, and when a tool call is blocked as stale.
 ---
 
-Pass the session id you were given at session start to every dropstitch tool.
+Pass the session id you were given at session start to every contextloom tool.
 
 1. Read database facts with `read_source`, and files with your normal read tool. Only evidence read this way is tracked.
 2. After a conclusion that others will use, call `claim` and list in `because` the evidence ids, claim ids, or file paths you relied on.

@@ -1,7 +1,7 @@
-use dropstitch::broker::{BrokerClient, BrokerExtension, BrokerServer};
-use dropstitch::hooks::{HookClient, OmpCliArgs, process_hook_payload_with_binary};
-use dropstitch::mcp::resolve_evidence_ref;
-use dropstitch::types::{
+use contextloom::broker::{BrokerClient, BrokerExtension, BrokerServer};
+use contextloom::hooks::{HookClient, OmpCliArgs, process_hook_payload_with_binary};
+use contextloom::mcp::resolve_evidence_ref;
+use contextloom::types::{
     ClaimBadgeCounts, ComponentSearchHit, LimitsConfig, ObserveStatus, SourceKind, SourceMeta,
     is_safe_hook_path, source_node_id,
 };
@@ -13,7 +13,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 use tempfile::TempDir;
 
-const BIN_PATH: &str = env!("CARGO_BIN_EXE_dropstitch");
+const BIN_PATH: &str = env!("CARGO_BIN_EXE_contextloom");
 
 fn send_jsonrpc(stdin: &mut impl Write, msg: &Value) {
     let line = serde_json::to_string(msg).unwrap();
@@ -40,7 +40,7 @@ fn read_jsonrpc_line(reader: &mut BufReader<impl std::io::Read>) -> Value {
 fn test_stdio_mcp_initialize_list_and_8_tools_strict_jsonrpc_stdout() {
     let dir = TempDir::new().unwrap();
     fs::write(
-        dir.path().join("dropstitch.toml"),
+        dir.path().join("contextloom.toml"),
         r#"
 workspace = "mcpsec"
 
@@ -98,10 +98,10 @@ params = { id = "int" }
                 .unwrap_or("");
             let mut store = ctx.store.lock().unwrap();
             let out = store
-                .state(ws, dropstitch::types::StateMode::Gate, sid, &[], 3600)
+                .state(ws, contextloom::types::StateMode::Gate, sid, &[], 3600)
                 .ok()?;
             let resp = match out {
-                dropstitch::types::StateOutcome::NoSession => json!({
+                contextloom::types::StateOutcome::NoSession => json!({
                     "decision": "ask",
                     "state": "unknown",
                     "reason": "no_session",
@@ -109,7 +109,7 @@ params = { id = "int" }
                     "suspect_claims": [],
                     "unknown_sources": []
                 }),
-                dropstitch::types::StateOutcome::Claims(entries) if entries.is_empty() => json!({
+                contextloom::types::StateOutcome::Claims(entries) if entries.is_empty() => json!({
                     "decision": "allow",
                     "state": "fresh",
                     "reason": "all fresh",
@@ -117,7 +117,7 @@ params = { id = "int" }
                     "suspect_claims": [],
                     "unknown_sources": []
                 }),
-                dropstitch::types::StateOutcome::Claims(entries) => {
+                contextloom::types::StateOutcome::Claims(entries) => {
                     let blocking: Vec<Value> = entries
                         .iter()
                         .map(|e| {
@@ -462,7 +462,7 @@ params = { id = "int" }
 
     drop(stdin);
     let status = child.wait().unwrap();
-    assert!(status.success(), "dropstitch mcp exited with {status}");
+    assert!(status.success(), "contextloom mcp exited with {status}");
 
     bclient.shutdown().unwrap();
     let _ = broker_handle.join();
@@ -472,7 +472,7 @@ params = { id = "int" }
 fn test_injection_strings_never_leak_to_hooks_and_skip_claim_cannot_bypass_gate() {
     let dir = TempDir::new().unwrap();
     fs::write(
-        dir.path().join("dropstitch.toml"),
+        dir.path().join("contextloom.toml"),
         r#"
 workspace = "secguard"
 
@@ -521,10 +521,10 @@ omp = ["mcp__payments_.*"]
                 .unwrap_or("");
             let mut store = ctx.store.lock().unwrap();
             let outcome = store
-                .state(ws, dropstitch::types::StateMode::Gate, sid, &[], 3600)
+                .state(ws, contextloom::types::StateMode::Gate, sid, &[], 3600)
                 .ok()?;
             match outcome {
-                dropstitch::types::StateOutcome::Claims(entries) if !entries.is_empty() => {
+                contextloom::types::StateOutcome::Claims(entries) if !entries.is_empty() => {
                     let blocking: Vec<Value> = entries
                         .iter()
                         .map(|e| {
@@ -807,7 +807,7 @@ fn test_e2e_real_broker_hooks_and_stdio_mcp_without_mocks() {
     let dir = TempDir::new().unwrap();
     fs::create_dir_all(dir.path().join("src")).unwrap();
     fs::write(
-        dir.path().join("dropstitch.toml"),
+        dir.path().join("contextloom.toml"),
         r#"
 workspace = "real-e2e"
 
@@ -830,7 +830,7 @@ path = "note.txt"
     )
     .unwrap();
 
-    // 1. SessionStart via real `dropstitch hook claude` (auto-spawns real `dropstitch broker`)
+    // 1. SessionStart via real `contextloom hook claude` (auto-spawns real `contextloom broker`)
     let ss = run_hook_bin(
         dir.path(),
         "claude",

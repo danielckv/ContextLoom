@@ -1,11 +1,11 @@
-use dropstitch::broker::BrokerClient;
-use dropstitch::config::Config;
-use dropstitch::mapper::{
+use contextloom::broker::BrokerClient;
+use contextloom::config::Config;
+use contextloom::mapper::{
     IndexSummary, embed_builtin_component, embed_builtin_text, extract_components,
     file_locator_json, file_source_node_id, index_workspace_direct, map_components_direct,
 };
-use dropstitch::store::Store;
-use dropstitch::types::{
+use contextloom::store::Store;
+use contextloom::types::{
     ClaimBadgeCounts, ComponentSearchHit, LimitsConfig, ObserveStatus, SourceKind, SourceMeta,
     now_epoch_s, sha256_hex,
 };
@@ -20,7 +20,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
-const BIN_PATH: &str = env!("CARGO_BIN_EXE_dropstitch");
+const BIN_PATH: &str = env!("CARGO_BIN_EXE_contextloom");
 
 fn wait_until(timeout: Duration, cond: impl Fn() -> bool) {
     let deadline = Instant::now() + timeout;
@@ -259,7 +259,7 @@ on_unknown = "ask"
 [index.embedder]
 kind = "builtin-hash-v1"
 "#;
-    let toml_comps = extract_components("dropstitch.toml", toml_src);
+    let toml_comps = extract_components("contextloom.toml", toml_src);
     assert!(toml_comps.iter().any(|c| c.kind == "config" && c.symbol_name == "gate"));
     assert!(
         toml_comps
@@ -319,7 +319,7 @@ fn test_deterministic_embedding_and_self_index_cosine_ranking() {
     assert_eq!(comp_vec.len(), 256);
     assert!(comp_vec.iter().all(|f| f.is_finite()));
 
-    // Self-index Dropstitch's own src/ directory into an in-memory DuckDB (zero side effects on repo).
+    // Self-index ContextLoom's own src/ directory into an in-memory DuckDB (zero side effects on repo).
     let mut store = Store::open_in_memory().unwrap();
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let summary = index_workspace_direct(
@@ -374,7 +374,7 @@ fn test_deterministic_embedding_and_self_index_cosine_ranking() {
 fn test_incremental_sha256_refresh_edit_delete_and_index_file() {
     let dir = TempDir::new().unwrap();
     fs::write(
-        dir.path().join("dropstitch.toml"),
+        dir.path().join("contextloom.toml"),
         "workspace = \"inc-test\"\n",
     )
     .unwrap();
@@ -397,7 +397,7 @@ fn test_incremental_sha256_refresh_edit_delete_and_index_file() {
         client.call("index_workspace", json!({})).unwrap(),
     )
     .unwrap();
-    assert_eq!(res1.indexed_files, 3); // dropstitch.toml + src/alpha.rs + src/beta.rs
+    assert_eq!(res1.indexed_files, 3); // contextloom.toml + src/alpha.rs + src/beta.rs
     assert_eq!(res1.skipped_files, 0);
     assert_eq!(res1.removed_files, 0);
 
@@ -501,7 +501,7 @@ fn test_exclusions_secrets_symlinks_binary_size_and_gitignore() {
     .unwrap();
 
     fs::write(
-        dir.path().join("dropstitch.toml"),
+        dir.path().join("contextloom.toml"),
         r#"
 workspace = "sec-test"
 
@@ -571,7 +571,7 @@ exclude = ["generated/**", "*.min.js"]
     )
     .unwrap();
 
-    let cfg = Config::from_file(&dir.path().join("dropstitch.toml")).unwrap();
+    let cfg = Config::from_file(&dir.path().join("contextloom.toml")).unwrap();
     let mut store = Store::open_in_memory().unwrap();
     let summary = index_workspace_direct(
         store.conn_mut(),
@@ -583,7 +583,7 @@ exclude = ["generated/**", "*.min.js"]
     )
     .unwrap();
 
-    // Only dropstitch.toml, .gitignore, and src/valid.rs should be indexed.
+    // Only contextloom.toml, .gitignore, and src/valid.rs should be indexed.
     assert_eq!(summary.indexed_files, 3);
 
     let hits = map_components_direct(
@@ -684,7 +684,7 @@ exclude = ["generated/**", "*.min.js"]
 fn test_claim_badge_counts_fresh_to_stale_and_suspect_without_leaking_claim_text() {
     let dir = TempDir::new().unwrap();
     fs::write(
-        dir.path().join("dropstitch.toml"),
+        dir.path().join("contextloom.toml"),
         "workspace = \"badge-ws\"\n",
     )
     .unwrap();
@@ -696,7 +696,7 @@ fn test_claim_badge_counts_fresh_to_stale_and_suspect_without_leaking_claim_text
     fs::write(&app_path, app_v1).unwrap();
     fs::write(&helper_path, helper_v1).unwrap();
 
-    let cfg = Config::from_file(&dir.path().join("dropstitch.toml")).unwrap();
+    let cfg = Config::from_file(&dir.path().join("contextloom.toml")).unwrap();
     let mut store = Store::open_in_memory().unwrap();
     let now = now_epoch_s();
 
@@ -1086,7 +1086,7 @@ fallback_to_builtin = true
 fn test_cli_index_and_map_end_to_end() {
     let dir = TempDir::new().unwrap();
     fs::write(
-        dir.path().join("dropstitch.toml"),
+        dir.path().join("contextloom.toml"),
         "workspace = \"cli-ws\"\n",
     )
     .unwrap();
@@ -1097,7 +1097,7 @@ fn test_cli_index_and_map_end_to_end() {
     )
     .unwrap();
 
-    // 1. `dropstitch index --json`
+    // 1. `contextloom index --json`
     let idx_out = Command::new(BIN_PATH)
         .current_dir(dir.path())
         .args(["index", "--json"])
@@ -1113,7 +1113,7 @@ fn test_cli_index_and_map_end_to_end() {
     assert_eq!(idx_summary.embedder, "builtin-hash-v1");
     assert_eq!(idx_summary.dim, 256);
 
-    // 2. `dropstitch index` human output
+    // 2. `contextloom index` human output
     let idx_human = Command::new(BIN_PATH)
         .current_dir(dir.path())
         .args(["index"])
@@ -1123,7 +1123,7 @@ fn test_cli_index_and_map_end_to_end() {
     let idx_stdout = String::from_utf8_lossy(&idx_human.stdout);
     assert!(idx_stdout.contains("Indexed 0 files (2 skipped, 0 removed)"));
 
-    // 3. `dropstitch map route_request --kind function --path src/ --limit 3 --json`
+    // 3. `contextloom map route_request --kind function --path src/ --limit 3 --json`
     let map_json = Command::new(BIN_PATH)
         .current_dir(dir.path())
         .args([
@@ -1149,7 +1149,7 @@ fn test_cli_index_and_map_end_to_end() {
     assert_eq!(hits[0].symbol_name, "route_request");
     assert_eq!(hits[0].file_path, "src/router.rs");
 
-    // 4. `dropstitch map route_request --no-refresh` human output
+    // 4. `contextloom map route_request --no-refresh` human output
     let map_human = Command::new(BIN_PATH)
         .current_dir(dir.path())
         .args(["map", "route_request", "--no-refresh"])

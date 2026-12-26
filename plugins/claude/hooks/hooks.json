@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "dropstitch hook claude",
+            "command": "contextloom hook claude",
             "timeout": 5
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "dropstitch hook claude",
+            "command": "contextloom hook claude",
             "timeout": 5
           }
         ]
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "dropstitch hook claude",
+            "command": "contextloom hook claude",
             "timeout": 5
           }
         ]

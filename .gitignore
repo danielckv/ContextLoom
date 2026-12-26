@@ -51,7 +51,7 @@ htmlcov/
 
 # Rust and DuckDB
 /target/
-/.dropstitch/
+/.contextloom/
 *.duckdb*
 
 # Local agent and session files

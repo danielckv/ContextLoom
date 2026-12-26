@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 
 type HookReply = {
@@ -21,10 +23,21 @@ async function runHook(
 			}
 		};
 
+		const bin = process.env.CONTEXTLOOM_BIN || "contextloom";
+		const localBin = join(homedir(), ".local", "bin");
+		const existingPath = process.env.PATH || "";
+		const env = existingPath.split(delimiter).includes(localBin)
+			? process.env
+			: {
+					...process.env,
+					PATH: existingPath ? `${existingPath}${delimiter}${localBin}` : localBin,
+				};
+
 		let child: ReturnType<typeof spawn>;
 		try {
-			child = spawn("dropstitch", ["hook", "omp", eventName], {
+			child = spawn(bin, ["hook", "omp", eventName], {
 				cwd,
+				env,
 				stdio: ["pipe", "pipe", "pipe"],
 			});
 		} catch {
@@ -66,7 +79,7 @@ async function runHook(
 	});
 }
 
-export default function dropstitch(pi: ExtensionAPI) {
+export default function contextloom(pi: ExtensionAPI) {
 	pi.on("before_agent_start", async (event, ctx) => {
 		try {
 			if (event.reason === "revive") return;
@@ -79,7 +92,7 @@ export default function dropstitch(pi: ExtensionAPI) {
 			if (reply.notice) {
 				return {
 					message: {
-						customType: "dropstitch",
+						customType: "contextloom",
 						content: reply.notice,
 						display: false,
 						attribution: "agent",

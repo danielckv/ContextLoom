@@ -1,16 +1,16 @@
-# Dropstitch
+# ContextLoom
 
 Shared memory for AI coding agents that marks conclusions stale when underlying database rows or files change, paired with a hybrid vectorized codebase component map in a single binary.
 
 `Rust 2024` · `Embedded DuckDB 2.0.1` · `Single Binary / Zero Runtime Deps` · `MIT`
 
-[How It Works](#how-it-works) · [60-Second Quickstart](#60-second-quickstart) · [Why Dropstitch](#why-dropstitch--when-not-to-use-it) · [Agent Integrations](#agent-integrations) · [Configuration, CLI & MCP](#configuration-cli--mcp-reference) · [Documentation & Wiki](#documentation--wiki)
+[How It Works](#how-it-works) · [60-Second Quickstart](#60-second-quickstart) · [Why ContextLoom](#why-contextloom--when-not-to-use-it) · [Agent Integrations](#agent-integrations) · [Configuration, CLI & MCP](#configuration-cli--mcp-reference) · [Documentation & Wiki](#documentation--wiki)
 
 ---
 
 ## How It Works
 
-When multiple agent sessions inspect files or query databases concurrently, conclusions saved in one context drift out of date as soon as another process edits a file or updates a database row. Dropstitch binds each saved conclusion (`claim`) to SHA-256 fingerprints of its underlying sources (`s:*`) and parent claims (`c:*`), persists the lineage graph in embedded DuckDB (`.dropstitch/dropstitch.duckdb`), serializes writes through an auto-spawned Unix-socket broker (`.dropstitch/sock`), and checks live evidence before guarded tools run.
+When multiple agent sessions inspect files or query databases concurrently, conclusions saved in one context drift out of date as soon as another process edits a file or updates a database row. ContextLoom binds each saved conclusion (`claim`) to SHA-256 fingerprints of its underlying sources (`s:*`) and parent claims (`c:*`), persists the lineage graph in embedded DuckDB (`.contextloom/contextloom.duckdb`), serializes writes through an auto-spawned Unix-socket broker (`.contextloom/sock`), and checks live evidence before guarded tools run.
 
 1. **Session A reads and saves a claim:** `claude-1` reads `order_42.json` (or queries `[source.order]` via `read_source`) and records `c:demo-claim-0001` with `claim`, binding it to the source's SHA-256 fingerprint (`fp A`).
 2. **Session B recalls the claim:** `omp-2` calls `recall` and receives the conclusion, its author, and its live freshness state (`fresh`).
@@ -19,7 +19,7 @@ When multiple agent sessions inspect files or query databases concurrently, conc
 
 ```mermaid
 flowchart LR
-    S1["1. Session A reads source\nsaves claim c:demo (fp A)"] --> Store[("Embedded DuckDB\n.dropstitch/dropstitch.duckdb\nvia .dropstitch/sock broker")]
+    S1["1. Session A reads source\nsaves claim c:demo (fp A)"] --> Store[("Embedded DuckDB\n.contextloom/contextloom.duckdb\nvia .contextloom/sock broker")]
     S2["2. Session B recalls claim\nstate: fresh"] --> Store
     Ext["3. External edit or SQL UPDATE\nchanges source (fp A to fp B)"] --> Store
     S2 --> Gate{"4. Guarded PreToolUse\nruns parallel gate_eval"}
@@ -30,25 +30,39 @@ flowchart LR
     Gate -->|"Re-read seen or fresh"| Allow["Allow tool execution"]
 ```
 
-Dropstitch separates `recall` from `gate` so agents see ground truth without getting trapped: `recall` reports `fresh`, `stale`, `suspect`, or `unknown` globally, whereas `gate_eval` blocks only when a `stale` or `suspect` claim has changes **unseen** by the active session.
+ContextLoom separates `recall` from `gate` so agents see ground truth without getting trapped: `recall` reports `fresh`, `stale`, `suspect`, or `unknown` globally, whereas `gate_eval` blocks only when a `stale` or `suspect` claim has changes **unseen** by the active session.
 
 ---
 
 ## 60-Second Quickstart
 
-Build the single native binary (`rustc 1.100.1` / Rust 2024, `clang`, and `cmake` required to compile bundled DuckDB `v2.0.1`; `otool -L` links zero non-system `.dylib` dependencies):
+### Zero-Build Prebuilt Install
+
+Install the prebuilt single native binary (`darwin/arm64`, `darwin/x86_64`, `linux/x86_64`, `linux/arm64` — zero Rust, Clang, or CMake required; `SHA-256` checksum verified):
 
 ```sh
-cargo build --release
+curl -fsSL https://github.com/<org>/ContextLoom/releases/latest/download/install.sh | sh
+```
+
+Or install from a local checkout, pin a release, or pull bundled agent plugins at the same time:
+
+```sh
+./install.sh --repo <org>/ContextLoom --with-plugins ~/.config/contextloom-plugins
+```
+
+If you use [`cargo-binstall`](https://github.com/cargo-bins/cargo-binstall):
+
+```sh
+cargo binstall contextloom
 ```
 
 Run the self-contained cross-session staleness demo in an isolated temporary directory (creates zero files in your repository):
 
 ```sh
-./target/release/dropstitch demo
+contextloom demo
 ```
 
-Observed output from `./target/release/dropstitch demo`:
+Observed output from `contextloom demo`:
 
 ```text
 1. claude-1 read order_42.json ("ab8a2512e822db387638873a7d697d6496990b4ab4a3abf3cbca81d41759b3e4") and saved claim c:demo-claim-0001
@@ -58,20 +72,29 @@ Observed output from `./target/release/dropstitch demo`:
 5. omp-2 re-read order_42.json & replaced claim -> gate decision="allow" state="fresh"
 ```
 
-Put `target/release/dropstitch` on `PATH`, add a `dropstitch.toml` at your repository root, index symbols into DuckDB, and search the component map:
+Add a `contextloom.toml` at your repository root, index symbols into DuckDB, and search the component map:
 
 ```sh
-dropstitch index
-dropstitch map "<query>"
+contextloom index
+contextloom map "<query>"
 ```
 
-For example, `dropstitch map "gate_eval"` ranks matching symbols using `0.65 * cosine + 0.35 * lexical` with claim freshness badges (`{claim_count, fresh, stale, suspect}`) attached to each hit without exposing raw `claim_text`.
+For example, `contextloom map "gate_eval"` ranks matching symbols using `0.65 * cosine + 0.35 * lexical` with claim freshness badges (`{claim_count, fresh, stale, suspect}`) attached to each hit without exposing raw `claim_text`.
+
+### Build from Source (Contributors)
+
+Requires `rustc 1.100.1` (Rust 2024), `clang`, and `cmake` to compile bundled DuckDB `v2.0.1` (`otool -L` links zero non-system `.dylib` dependencies):
+
+```sh
+cargo build --release
+./target/release/contextloom demo
+```
 
 ---
 
-## Why Dropstitch & When Not to Use It
+## Why ContextLoom & When Not to Use It
 
-| Capability | Direct Re-Read | Session / Vector Memory | Dropstitch |
+| Capability | Direct Re-Read | Session / Vector Memory | ContextLoom |
 | :--- | :--- | :--- | :--- |
 | **Freshness verification** | Manual re-read every turn | None; returns static snapshots | SHA-256 verification across files, Postgres queries, and parent claims |
 | **Cross-session staleness** | None across separate sessions | None; stale notes look identical to current facts | Blocks guarded tool calls on unseen `stale` evidence |
@@ -82,21 +105,21 @@ For example, `dropstitch map "gate_eval"` ranks matching symbols using `0.65 * c
 
 ### Explicit Non-Goals
 
-- **Single-agent, single-action reads:** Do not use Dropstitch when one agent can re-read a file or execute one read query directly inside the same isolated turn before acting.
-- **Distributed cluster or general-purpose vector DB:** Dropstitch scopes state to a single local repository under `.dropstitch/` and serializes writes through `.dropstitch/sock` (falling back to `/tmp/dropstitch-<hash16>.sock` via `.dropstitch/sock.addr` when the socket path exceeds `98` bytes). It provides no multi-host replication or TCP server.
+- **Single-agent, single-action reads:** Do not use ContextLoom when one agent can re-read a file or execute one read query directly inside the same isolated turn before acting.
+- **Distributed cluster or general-purpose vector DB:** ContextLoom scopes state to a single local repository under `.contextloom/` and serializes writes through `.contextloom/sock` (falling back to `/tmp/contextloom-<hash16>.sock` via `.contextloom/sock.addr` when the socket path exceeds `98` bytes). It provides no multi-host replication or TCP server.
 - **Execution sandbox:** Hook pre-socket fast-paths evaluate only tools and commands matching `[gate.guard]` and `[gate.guard_command]`. Unguarded tools exit immediately with `{}` and run without interception.
 
 ### Tracking Scope, TOCTOU, and `A -> B -> A` Limits
 
-- **Scope of tracking:** Dropstitch tracks only configured Postgres queries (`[source.*]`), safe repository files recorded via `observe` or `observe_file`, and explicit/inferred claims. Secret files (`.env*`, `*.pem`, `*.key`), symlink escapes outside the workspace root, files larger than `limits.max_file_bytes` (`5 MiB` default), `files.deny_paths`, and gitignored files (unless `files.allow_gitignored` or `files.allow_paths` allows them) are never hashed.
+- **Scope of tracking:** ContextLoom tracks only configured Postgres queries (`[source.*]`), safe repository files recorded via `observe` or `observe_file`, and explicit/inferred claims. Secret files (`.env*`, `*.pem`, `*.key`), symlink escapes outside the workspace root, files larger than `limits.max_file_bytes` (`5 MiB` default), `files.deny_paths`, and gitignored files (unless `files.allow_gitignored` or `files.allow_paths` allows them) are never hashed.
 - **Post-gate TOCTOU window:** A file or database row can still change between the moment `gate_eval` clears a guarded call and the moment the downstream tool finishes executing. Monotonic read tickets (`issue_ticket` + `ObserveStatus::Retry`) stop concurrent older reads from overwriting newer fingerprints in DuckDB; they do not acquire OS-level file or row locks.
-- **`A -> B -> A` restoration and missed transients:** `nodes_now` stores the latest observed fingerprint, and claim evaluation checks `current_fp != expected_fp`. If an external source changes `A -> B -> A` between checks, Dropstitch never observes `B`. If Dropstitch observes `B` and the source later reverts to `A`, the claim evaluates as `fresh` again unless a parent claim was explicitly retracted via `retract`.
+- **`A -> B -> A` restoration and missed transients:** `nodes_now` stores the latest observed fingerprint, and claim evaluation checks `current_fp != expected_fp`. If an external source changes `A -> B -> A` between checks, ContextLoom never observes `B`. If ContextLoom observes `B` and the source later reverts to `A`, the claim evaluates as `fresh` again unless a parent claim was explicitly retracted via `retract`.
 
 ---
 
 ## Agent Integrations
 
-Ensure `dropstitch` is on `PATH` and `dropstitch.toml` exists at the repository root. Every hook client invokes `dropstitch hook <client>` and short-circuits with `{}` before dialing `.dropstitch/sock` when `dropstitch.toml` is missing or a tool does not match `[gate.guard]` / `[gate.guard_command]`.
+Ensure `contextloom` is on `PATH` and `contextloom.toml` exists at the repository root. Every hook client invokes `contextloom hook <client>` and short-circuits with `{}` before dialing `.contextloom/sock` when `contextloom.toml` is missing or a tool does not match `[gate.guard]` / `[gate.guard_command]`.
 
 ### Claude Code (`plugins/claude`)
 
@@ -107,20 +130,20 @@ claude plugin validate --strict ./plugins/claude
 claude --plugin-dir ./plugins/claude
 ```
 
-- `.mcp.json` runs `dropstitch mcp` as MCP server `ds`.
-- `hooks/hooks.json` registers `SessionStart`, `PreToolUse` (`Bash|Write|Edit|mcp__.*`), and `PostToolUse` (`Read|Write|Edit`) calling `dropstitch hook claude`.
-- `skills/dropstitch/SKILL.md` documents `read_source`, `claim` with `because`, `recall`, `map_components`, and stale-claim recovery (`why`/`check` -> re-read -> `claim` with `replaces`).
+- `.mcp.json` runs `contextloom mcp` as MCP server `cl`.
+- `hooks/hooks.json` registers `SessionStart`, `PreToolUse` (`Bash|Write|Edit|mcp__.*`), and `PostToolUse` (`Read|Write|Edit`) calling `contextloom hook claude`.
+- `skills/contextloom/SKILL.md` documents `read_source`, `claim` with `because`, `recall`, `map_components`, and stale-claim recovery (`why`/`check` -> re-read -> `claim` with `replaces`).
 
 ### Antigravity CLI (`plugins/agy`)
 
-Validate the Antigravity CLI plugin package (and copy `hooks.json`, `mcp_config.json`, and `skills/dropstitch/SKILL.md` into `.agents/` for workspace-local setups):
+Validate the Antigravity CLI plugin package (and copy `hooks.json`, `mcp_config.json`, and `skills/contextloom/SKILL.md` into `.agents/` for workspace-local setups):
 
 ```sh
 agy plugin validate --strict ./plugins/agy
 ```
 
-- `mcp_config.json` launches `dropstitch mcp` over stdio.
-- `hooks.json` configures `SessionStart`, `PreToolUse` (`run_command|write_file|edit_file|call_mcp_tool|mcp_.*`), and `PostToolUse` (`read_file|write_file|edit_file`) calling `dropstitch hook agy`.
+- `mcp_config.json` launches `contextloom mcp` over stdio.
+- `hooks.json` configures `SessionStart`, `PreToolUse` (`run_command|write_file|edit_file|call_mcp_tool|mcp_.*`), and `PostToolUse` (`read_file|write_file|edit_file`) calling `contextloom hook agy`.
 - `PreToolUse` unwraps `call_mcp_tool` into `mcp_<ServerName>_<ToolName>`, and `PostToolUse` ignores errored tool responses before recording file reads.
 
 ### oh-my-pi (`plugins/omp`)
@@ -131,17 +154,17 @@ Load the TypeScript extension directly or via `plugins/omp/package.json`:
 omp -e ./plugins/omp/src/index.ts
 ```
 
-- `plugins/omp/src/index.ts` handles `before_agent_start` (skipping `reason === "revive"`), `tool_call`, and `tool_result`, piping `{event, sessionId, cwd}` over `stdin` to `dropstitch hook omp <event>` so both inner `mcp__*` calls and `bash` commands are checked.
+- `plugins/omp/src/index.ts` handles `before_agent_start` (skipping `reason === "revive"`), `tool_call`, and `tool_result`, piping `{event, sessionId, cwd}` over `stdin` to `contextloom hook omp <event>` so both inner `mcp__*` calls and `bash` commands are checked.
 - `tool_result` captures `read`, `write`, and both single-file (`details.path`) and multi-file (`details.perFileResults[]`) `edit` paths.
-- `plugins/omp/.mcp.json` exposes all 8 MCP tools via `dropstitch mcp`.
+- `plugins/omp/.mcp.json` exposes all 8 MCP tools via `contextloom mcp`.
 
 ---
 
 ## Configuration, CLI & MCP Reference
 
-### Configuration (`dropstitch.toml`)
+### Configuration (`contextloom.toml`)
 
-Dropstitch discovers `dropstitch.toml` by walking upward from the working directory until `.git`. It rejects unknown fields (`deny_unknown_fields`), requires `workspace` to match `^[a-z0-9-]{1,40}$`, and requires `dsn_env` / `api_key_env` to hold environment variable names rather than inline secrets:
+ContextLoom discovers `contextloom.toml` by walking upward from the working directory until `.git`. It rejects unknown fields (`deny_unknown_fields`), requires `workspace` to match `^[a-z0-9-]{1,40}$`, and requires `dsn_env` / `api_key_env` to hold environment variable names rather than inline secrets:
 
 ```toml
 workspace = "my-service"
@@ -179,7 +202,7 @@ kind = "builtin-hash-v1"
 ### CLI Subcommands (9)
 
 ```text
-Usage: dropstitch <mcp|hook|map|index|why|watch|demo|doctor|broker|--version|--help> [args...]
+Usage: contextloom <mcp|hook|map|index|why|watch|demo|doctor|broker|--version|--help> [args...]
 ```
 
 | Subcommand | Arguments & Flags | Purpose |
@@ -191,8 +214,8 @@ Usage: dropstitch <mcp|hook|map|index|why|watch|demo|doctor|broker|--version|--h
 | `why` | `<claim_id> [--workspace-root DIR] [--json]` | Inspect a claim's state, basis expected vs current fingerprints, and recent events. |
 | `watch` | `[--interval SECS] [--once] [--max-ticks N] [--workspace-root DIR] [--json]` | Prune expired claims and re-check live sources periodically. |
 | `demo` | `[--postgres] [--dsn DSN] [--json]` | Run a self-contained cross-session recall, staleness block, and recovery demo. |
-| `doctor` | `[--workspace-root DIR] [--json]` | Report DuckDB version, `dropstitch.toml` status, workspace counts, index metadata, and source health. |
-| `broker` | `[--workspace-root DIR] [--db-path FILE] [--workspace NAME] [--idle-timeout SECS]` | Run the single-writer `.dropstitch/sock` daemon (normally auto-spawned on demand; default idle timeout `30 s`). |
+| `doctor` | `[--workspace-root DIR] [--json]` | Report DuckDB version, `contextloom.toml` status, workspace counts, index metadata, and source health. |
+| `broker` | `[--workspace-root DIR] [--db-path FILE] [--workspace NAME] [--idle-timeout SECS]` | Run the single-writer `.contextloom/sock` daemon (normally auto-spawned on demand; default idle timeout `30 s`). |
 
 ### MCP Tools (8)
 
@@ -214,8 +237,8 @@ Usage: dropstitch <mcp|hook|map|index|why|watch|demo|doctor|broker|--version|--h
 ### Wiki Guides
 
 - [Wiki Home](docs/wiki/Home.md) — Core lineage model, claim states, and guide index
-- [Getting Started](docs/wiki/Getting-Started.md) — Building from source, `dropstitch.toml` setup, `demo`, `index`, `map`, and `doctor`
-- [Configuration and Sources](docs/wiki/Configuration-and-Sources.md) — Full `dropstitch.toml` schema, Postgres query templates, `[files]`, `[limits]`, and `[index.embedder]`
+- [Getting Started](docs/wiki/Getting-Started.md) — Building from source, `contextloom.toml` setup, `demo`, `index`, `map`, and `doctor`
+- [Configuration and Sources](docs/wiki/Configuration-and-Sources.md) — Full `contextloom.toml` schema, Postgres query templates, `[files]`, `[limits]`, and `[index.embedder]`
 - [Vectorized Component Map](docs/wiki/Vectorized-Component-Map.md) — Multi-language extraction, `FLOAT[256]` `builtin-hash-v1` vs HTTP embeddings, and lineage badges
 - [Agent Integrations](docs/wiki/Agent-Integrations.md) — Claude Code, Antigravity CLI, and oh-my-pi hooks, MCP workflows, and clearing stale blocks
 - [Security and Troubleshooting](docs/wiki/Security-and-Troubleshooting.md) — Untrusted claim sanitization, read-only Postgres setup, socket fallback, and diagnostics
@@ -223,9 +246,10 @@ Usage: dropstitch <mcp|hook|map|index|why|watch|demo|doctor|broker|--version|--h
 ### Architecture & Engineering Specs
 
 - [ADR-0001: Adopt Single Rust Binary with Embedded DuckDB and Unix-Socket Broker](docs/adrs/0001-rust-single-binary-embedded-duckdb.md)
+- [ADR-0002: Prebuilt Binary Distribution and Release Pipeline](docs/adrs/0002-prebuilt-binary-distribution-and-installer.md)
 - [SDD: Embedded DuckDB Storage, Unix-Socket Broker, Gate, Mapper, MCP, and Hooks](docs/sdd/sdd-storage-and-broker.md)
 - [Spec: Source Lineage, Broker Wire Protocol, Component Map, MCP, and Hooks](docs/specs/spec-lineage-and-component-map.md)
-- [Verified Environment, APIs, and Tooling](docs/VERIFIED.md) (`48/48` release tests across `6` suites, `37` hook fixtures, `0` non-system `.dylib` dependencies)
+- [Verified Environment, APIs, and Tooling](docs/VERIFIED.md) (`51/51` release tests across `7` suites, `37` hook fixtures, `0` non-system `.dylib` dependencies)
 
 ## License
 

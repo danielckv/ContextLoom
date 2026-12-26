@@ -9,7 +9,7 @@
     "context_window_size": 200000
   },
   "hook_event_name": "PostToolUse",
-  "tool_name": "mcp__plugin_dropstitch_payments__refund",
+  "tool_name": "mcp__plugin_contextloom_payments__refund",
   "tool_input": {
     "order_id": 42
   },
@@ -17,7 +17,7 @@
   "tool_use_id": "toolu_0000000000000000000005",
   "duration_ms": 4,
   "mcp_server": {
-    "name": "plugin:dropstitch:payments",
+    "name": "plugin:contextloom:payments",
     "source": "plugin"
   }
 }

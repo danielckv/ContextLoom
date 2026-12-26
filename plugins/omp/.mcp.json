@@ -1,7 +1,7 @@
 {
   "mcpServers": {
-    "ds": {
-      "command": "dropstitch",
+    "cl": {
+      "command": "contextloom",
       "args": ["mcp"]
     }
   }

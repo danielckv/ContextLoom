@@ -1,58 +1,61 @@
 # Getting Started
 
-Dropstitch compiles into one native executable (`dropstitch`) with embedded DuckDB (`v2.0.1`) and zero external runtime daemons. No Redis server, Python environment, `libduckdb.dylib`, `libpq.dylib`, or `libonnxruntime.dylib` is required at runtime.
+ContextLoom ships as a single native executable (`contextloom`) with embedded DuckDB (`v2.0.1`) and zero external runtime daemons. No Redis server, Python environment, `libduckdb.dylib`, `libpq.dylib`, or `libonnxruntime.dylib` is required at runtime.
 
-## Prerequisites
+## Prebuilt Binary Install (No Local Build Required)
 
-- **Rust toolchain (Edition 2024):** Verified with `rustc 1.100.1` and `cargo 1.100.1`.
-- **C/C++ build toolchain:** Required only at compile time for the bundled DuckDB C++ amalgamation (verified with `clang 21.0.0` and `cmake 4.4.4`).
-
-## Build From Source
-
-Build the release binary from the repository root:
+End users can install a prebuilt release binary directly without Rust, `clang`, or `cmake` (`aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`):
 
 ```sh
-cargo build --release
+curl -fsSL https://github.com/<org>/ContextLoom/releases/latest/download/install.sh | sh
 ```
 
-If your Cargo crate cache is already populated locally, pass `--offline`:
+The installer downloads the matching `.tar.gz` archive and `SHA256SUMS`, verifies the SHA-256 digest before unpacking, and places `contextloom` into `$HOME/.local/bin` by default.
+
+Common flags and alternative prebuilt options:
+
+- **Install from a checkout + copy plugins:** `./install.sh --repo <org>/ContextLoom --with-plugins ~/.config/contextloom-plugins`
+- **Pin a release tag or custom directory:** `./install.sh --repo <org>/ContextLoom --version v0.1.0 --dir /usr/local/bin`
+- **Idempotent CI/setup check (`--ensure`):** `./install.sh --ensure` exits `0` immediately without network calls if `contextloom` is already installed.
+- **`cargo-binstall`:** `cargo binstall contextloom` fetches the same release archive cleanly.
+
+Verify the installed binary and subcommands:
 
 ```sh
-cargo build --release --offline
-```
-
-Verify the compiled binary and subcommands:
-
-```sh
-./target/release/dropstitch --version
-./target/release/dropstitch --help
+contextloom --version
+contextloom --help
 ```
 
 Observed output:
 
 ```text
-dropstitch 0.1.0
-Usage: dropstitch <mcp|hook|map|index|why|watch|demo|doctor|broker|--version|--help> [args...]
+contextloom 0.1.0
+Usage: contextloom <mcp|hook|map|index|why|watch|demo|doctor|broker|--version|--help> [args...]
 ```
 
-## Install on `PATH`
+## Build From Source (Optional)
 
-Agent integrations (`plugins/claude`, `plugins/agy`, and `plugins/omp`) execute `dropstitch` directly by command name. Install the release binary into a directory on your `PATH`, such as `$HOME/.local/bin`:
+- **Rust toolchain (Edition 2024):** Verified with `rustc 1.100.1` and `cargo 1.100.1`.
+- **C/C++ build toolchain:** Required only at compile time for the bundled DuckDB C++ amalgamation (verified with `clang 21.0.0` and `cmake 4.4.4`).
+
+Build and install locally from the repository root:
 
 ```sh
+cargo build --release
 mkdir -p "$HOME/.local/bin"
-cp ./target/release/dropstitch "$HOME/.local/bin/dropstitch"
-command -v dropstitch
+cp ./target/release/contextloom "$HOME/.local/bin/contextloom"
 ```
 
-Or use `cargo install --path .` if `$HOME/.cargo/bin` is on your `PATH`.
+Pass `--offline` to `cargo build --release --offline` if your Cargo crate cache is already populated. Or use `cargo install --path .` when `$HOME/.cargo/bin` is on `PATH`.
+
+Make sure `$HOME/.local/bin` is on your `PATH` (`export PATH="$HOME/.local/bin:$PATH"`) so agent integrations (`plugins/claude`, `plugins/agy`, and `plugins/omp`) resolve `contextloom` cleanly.
 
 ## Run the Self-Contained Demo
 
-Before configuring any repository, run `dropstitch demo` to observe cross-session recall, external source mutation, `stale` gate blocking, and re-read recovery inside an isolated temporary directory (nothing is written to the current repository):
+Before configuring any repository, run `contextloom demo` to observe cross-session recall, external source mutation, `stale` gate blocking, and re-read recovery inside an isolated temporary directory (nothing is written to the current repository):
 
 ```sh
-dropstitch demo
+contextloom demo
 ```
 
 Observed output:
@@ -67,12 +70,12 @@ Observed output:
 
 Optional flags:
 
-- `dropstitch demo --json` prints structured JSON for steps 1, 2, 4, and 5.
-- `dropstitch demo --postgres --dsn postgres://...` (or `DROPSTITCH_DEMO_DSN` set in the environment) also runs a read-only `SELECT 1 AS ok` health check against a live Postgres server.
+- `contextloom demo --json` prints structured JSON for steps 1, 2, 4, and 5.
+- `contextloom demo --postgres --dsn postgres://...` (or `CONTEXTLOOM_DEMO_DSN` set in the environment) also runs a read-only `SELECT 1 AS ok` health check against a live Postgres server.
 
-## Create `dropstitch.toml`
+## Create `contextloom.toml`
 
-Dropstitch discovers `dropstitch.toml` by walking upward from the working directory until it reaches `.git`. Create `dropstitch.toml` at your repository root with at least a valid `workspace` identifier (`^[a-z0-9-]{1,40}$`):
+ContextLoom discovers `contextloom.toml` by walking upward from the working directory until it reaches `.git`. Create `contextloom.toml` at your repository root with at least a valid `workspace` identifier (`^[a-z0-9-]{1,40}$`):
 
 ```toml
 workspace = "shop-api"
@@ -94,7 +97,7 @@ dim = 256
 kind = "builtin-hash-v1"
 ```
 
-The first client command (`index`, `map`, `doctor`, `why`, `watch`, `hook`, or `mcp`) automatically spawns the local single-writer `dropstitch broker` daemon in the background (idle shutdown defaults to `30` seconds) and initializes `.dropstitch/dropstitch.duckdb`. Add `.dropstitch/` to `.gitignore` so local DuckDB state and broker runtime files stay untracked.
+The first client command (`index`, `map`, `doctor`, `why`, `watch`, `hook`, or `mcp`) automatically spawns the local single-writer `contextloom broker` daemon in the background (idle shutdown defaults to `30` seconds) and initializes `.contextloom/contextloom.duckdb`. Add `.contextloom/` to `.gitignore` so local DuckDB state and broker runtime files stay untracked.
 
 ## Index, Map, Diagnose, and Watch
 
@@ -103,7 +106,7 @@ The first client command (`index`, `map`, `doctor`, `why`, `watch`, `hook`, or `
 Scan non-ignored, non-secret repository files and populate DuckDB's `components` (`FLOAT[256]`) and `component_files` tables:
 
 ```sh
-dropstitch index
+contextloom index
 ```
 
 Use `--force` to bypass the `(mtime_ns, byte_size)` and `SHA-256` cache, `--path PATH` (repeatable or positional) to re-index specific files or directories, and `--json` for machine-readable `IndexSummary` output.
@@ -113,30 +116,30 @@ Use `--force` to bypass the `(mtime_ns, byte_size)` and `SHA-256` cache, `--path
 Search extracted symbols and file modules by hybrid cosine + lexical score alongside live claim freshness badges:
 
 ```sh
-dropstitch map "order refund"
-dropstitch map "BrokerServer" --kind struct --path src/ --limit 5
-dropstitch map "claim" --no-refresh --json
+contextloom map "order refund"
+contextloom map "BrokerServer" --kind struct --path src/ --limit 5
+contextloom map "claim" --no-refresh --json
 ```
 
 ### Inspect Workspace Health (`doctor`)
 
-Check DuckDB version, `dropstitch.toml` validity, active claim/source/session/event/component counts, active embedder metadata, and live file/Postgres source checks:
+Check DuckDB version, `contextloom.toml` validity, active claim/source/session/event/component counts, active embedder metadata, and live file/Postgres source checks:
 
 ```sh
-dropstitch doctor
-dropstitch doctor --workspace-root /path/to/repo --json
+contextloom doctor
+contextloom doctor --workspace-root /path/to/repo --json
 ```
 
-`dropstitch doctor` exits `0` when the configuration is valid and all configured sources pass health checks, or `1` if `dropstitch.toml` fails validation or any configured source errors.
+`contextloom doctor` exits `0` when the configuration is valid and all configured sources pass health checks, or `1` if `contextloom.toml` fails validation or any configured source errors.
 
 ### Monitor Live Sources (`watch`)
 
 Periodically prune expired claims and re-check all live tracked sources (`s:*` nodes referenced by `claim_basis`), printing `[watch] pruned ...`, `[watch] CHANGED ...`, and `[watch] UNKNOWN ...` transitions:
 
 ```sh
-dropstitch watch --interval 5
-dropstitch watch --once --json
-dropstitch watch --interval 2 --max-ticks 10
+contextloom watch --interval 5
+contextloom watch --once --json
+contextloom watch --interval 2 --max-ticks 10
 ```
 
 ### Inspect a Specific Claim (`why`)
@@ -144,8 +147,8 @@ dropstitch watch --interval 2 --max-ticks 10
 Print a claim's state (`Fresh`, `Stale`, `Suspect`, or `Unknown`), author, tool, session, flattened basis entries (`expected` vs `current` fingerprints), and up to `50` recent audit events:
 
 ```sh
-dropstitch why CLAIM_ID
-dropstitch why CLAIM_ID --workspace-root /path/to/repo --json
+contextloom why CLAIM_ID
+contextloom why CLAIM_ID --workspace-root /path/to/repo --json
 ```
 
 ## Next Steps

@@ -43,7 +43,7 @@ touched_paths:
 
 1. **Four-target release workflow ([.github/workflows/release.yml](../../.github/workflows/release.yml)):**
    - Triggers on `release` (`types: [published]`) and `workflow_dispatch`, scoped cleanly under `concurrency: release-${{ github.ref }}` with `permissions: contents: write`.
-   - Builds stripped native binaries across `aarch64-apple-darwin` (`macos-14`), `x86_64-apple-darwin` (`macos-14`), `x86_64-unknown-linux-gnu` (`ubuntu-24.04`), and `aarch64-unknown-linux-gnu` (`ubuntu-24.04-arm`), runs `--version` + `demo` smoke checks on native runners, and publishes merged assets to the GitHub Release.
+   - Builds stripped native binaries across `aarch64-apple-darwin` (`macos-latest`), `x86_64-apple-darwin` (`macos-latest`), `x86_64-unknown-linux-gnu` (`ubuntu-24.04`), and `aarch64-unknown-linux-gnu` (`ubuntu-24.04-arm`), runs `--version` + `demo` smoke checks on native runners, and publishes merged assets to the GitHub Release.
 2. **Dual-named deterministic packaging ([scripts/package-release.sh](../../scripts/package-release.sh)):**
    - Packages `contextloom`, `LICENSE`, `README.md`, and `plugins/` (`claude`, `agy`, `omp`) into both `contextloom-v<version>-<target>.tar.gz` (pinned releases and `cargo-binstall`) and `contextloom-<target>.tar.gz` (stable filename for `/releases/latest/download/...` redirects without hitting `api.github.com`).
    - Emits normalized `SHA256SUMS` entries and stamps `DEFAULT_REPO` on the published `install.sh` release asset while leaving `DEFAULT_REPO=""` in tracked git files.

@@ -27,10 +27,10 @@ jobs:
       matrix:
         include:
           - target: aarch64-apple-darwin
-            os: macos-14
+            os: macos-latest
             smoke: true
           - target: x86_64-apple-darwin
-            os: macos-14
+            os: macos-latest
             smoke: false
           - target: x86_64-unknown-linux-gnu
             os: ubuntu-24.04

@@ -81,6 +81,7 @@ All core modules ([src/types.rs](../src/types.rs), [src/config.rs](../src/config
 - **Antigravity CLI (`plugins/agy`):** `PATH="<repo>/target/release:$PATH" agy plugin validate --strict ./plugins/agy` -> exit `0` (`Validation passed`, `0` warnings with `assets/logo.svg`; `skills 1 · hooks 1 · mcpServers 1`).
 - **oh-my-pi (`plugins/omp`):** `node --experimental-strip-types -e 'import("./plugins/omp/src/index.ts")...'` -> exit `0` (`omp extension export ok`).
 - **Live prebuilt GitHub installer (`install.sh`):** Verified live download from `https://github.com/danielckv/ContextLoom/releases/latest/download` with `SHA256SUMS` verification (`Installed contextloom 0.1.0 ... (SHA-256 verified)`) followed by cold `contextloom demo` -> exit `0`.
+- **Release `v0.1.1` alignment:** Aligned crate, CLI binary, and all 3 plugin manifests (`plugins/claude`, `plugins/agy`, `plugins/omp`) to `0.1.1` on `main`.
 
 ## 6. Agent Hook Captures and Recorded Mismatches (37 Verified Fixtures)
 

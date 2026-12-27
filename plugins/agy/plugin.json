@@ -1,6 +1,6 @@
 {
   "name": "contextloom",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shared memory for AI coding agents that marks conclusions stale when underlying rows or files change",
   "author": "ContextLoom Maintainers",
   "license": "MIT",

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Shared memory for AI agents that marks conclusions stale when underlying rows or files change"
 license = "MIT"
+repository = "https://github.com/danielckv/ContextLoom"
 
 [dependencies]
 duckdb = { version = "1.20001", default-features = false, features = ["bundled"] }

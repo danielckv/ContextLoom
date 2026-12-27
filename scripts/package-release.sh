@@ -114,7 +114,7 @@ mv "${SUMS_FILE}.tmp" "$SUMS_FILE"
 cp "$REPO_ROOT/install.sh" "${OUT_ABS}/install.sh.tmp"
 if [ -n "$REPO" ]; then
   awk -v repo="$REPO" '
-    $0 == "DEFAULT_REPO=\"\"" && !done {
+    index($0, "DEFAULT_REPO=\"") == 1 && !done {
       print "DEFAULT_REPO=\"" repo "\""
       done = 1
       next

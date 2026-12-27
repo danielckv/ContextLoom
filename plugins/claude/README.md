@@ -4,7 +4,7 @@ ContextLoom tracks every saved conclusion (`claim`) against SHA-256 fingerprints
 
 ## Requirements
 
-- `contextloom` binary installed on `PATH` (`cargo build --release` from the repository root).
+- `contextloom` binary installed on `PATH` (`curl -fsSL https://github.com/danielckv/ContextLoom/releases/latest/download/install.sh | sh` or `cargo build --release`).
 - A `contextloom.toml` configuration file in the project workspace.
 
 ## Components

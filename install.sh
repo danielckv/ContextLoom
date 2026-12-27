@@ -5,7 +5,7 @@ set -eu
 # Downloads a prebuilt release tarball, verifies SHA256SUMS, installs `contextloom`,
 # and optionally installs the bundled agent plugin directories.
 
-DEFAULT_REPO=""
+DEFAULT_REPO="danielckv/ContextLoom"
 
 INSTALL_DIR="${CONTEXTLOOM_INSTALL_DIR:-${HOME}/.local/bin}"
 VERSION="${CONTEXTLOOM_VERSION:-latest}"
@@ -14,6 +14,7 @@ BASE_URL="${CONTEXTLOOM_RELEASE_BASE_URL:-}"
 TARGET="${CONTEXTLOOM_TARGET:-}"
 PLUGINS_DIR=""
 ENSURE=0
+DRY_RUN=0
 
 usage() {
   cat <<'EOF'
@@ -24,11 +25,12 @@ Install a prebuilt ContextLoom release binary with SHA-256 verification.
 Options:
   --dir PATH            Install binary into PATH (default: $HOME/.local/bin)
   --version TAG         Release tag or "latest" (default: latest)
-  --repo OWNER/REPO     GitHub repository slug (e.g. org/ContextLoom)
+  --repo OWNER/REPO     GitHub repo slug or URL (default: danielckv/ContextLoom)
   --base-url URL        Download base URL (supports https://, http://, file://)
   --target TRIPLE       Override Rust target triple (e.g. aarch64-apple-darwin)
   --with-plugins DIR    Also copy bundled plugins (claude, agy, omp) into DIR
   --ensure              Exit 0 immediately if contextloom is already installed
+  --dry-run             Print resolved download URLs and exit without downloading
   -h, --help            Print this help message
 EOF
 }
@@ -61,6 +63,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --ensure)
       ENSURE=1
+      shift
+      ;;
+    --dry-run)
+      DRY_RUN=1
       shift
       ;;
     -h|--help)
@@ -143,29 +149,38 @@ if [ -z "$TARGET" ]; then
 fi
 
 extract_github_slug() {
-  RAW_URL="$1"
+  RAW_URL="${1%/}"
   case "$RAW_URL" in
     https://github.com/*|http://github.com/*)
       SLUG="${RAW_URL#http://github.com/}"
       SLUG="${SLUG#https://github.com/}"
       SLUG="${SLUG%.git}"
-      printf '%s\n' "$SLUG"
+      printf '%s\n' "${SLUG%/}"
       ;;
     git@github.com:*)
       SLUG="${RAW_URL#git@github.com:}"
       SLUG="${SLUG%.git}"
-      printf '%s\n' "$SLUG"
+      printf '%s\n' "${SLUG%/}"
       ;;
     ssh://git@github.com/*)
       SLUG="${RAW_URL#ssh://git@github.com/}"
       SLUG="${SLUG%.git}"
-      printf '%s\n' "$SLUG"
+      printf '%s\n' "${SLUG%/}"
       ;;
     *)
       return 1
       ;;
   esac
 }
+
+if [ -n "$REPO" ]; then
+  if SLUG_NORM="$(extract_github_slug "$REPO")"; then
+    REPO="$SLUG_NORM"
+  else
+    REPO="${REPO%/}"
+    REPO="${REPO%.git}"
+  fi
+fi
 
 if [ -z "$BASE_URL" ]; then
   if [ -z "$REPO" ]; then
@@ -194,6 +209,12 @@ if [ "$WANT_VERSION" = "latest" ]; then
   ARCHIVE="contextloom-${TARGET}.tar.gz"
 else
   ARCHIVE="contextloom-v${WANT_VERSION}-${TARGET}.tar.gz"
+fi
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  printf 'repo=%s\ntarget=%s\narchive_url=%s/%s\nsums_url=%s/SHA256SUMS\ninstall_dir=%s\n' \
+    "${REPO:-}" "$TARGET" "$BASE_URL" "$ARCHIVE" "$BASE_URL" "$INSTALL_DIR"
+  exit 0
 fi
 
 fetch_file() {

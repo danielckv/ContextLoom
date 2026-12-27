@@ -7,15 +7,15 @@ ContextLoom ships as a single native executable (`contextloom`) with embedded Du
 End users can install a prebuilt release binary directly without Rust, `clang`, or `cmake` (`aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`):
 
 ```sh
-curl -fsSL https://github.com/<org>/ContextLoom/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/danielckv/ContextLoom/releases/latest/download/install.sh | sh
 ```
 
 The installer downloads the matching `.tar.gz` archive and `SHA256SUMS`, verifies the SHA-256 digest before unpacking, and places `contextloom` into `$HOME/.local/bin` by default.
 
 Common flags and alternative prebuilt options:
 
-- **Install from a checkout + copy plugins:** `./install.sh --repo <org>/ContextLoom --with-plugins ~/.config/contextloom-plugins`
-- **Pin a release tag or custom directory:** `./install.sh --repo <org>/ContextLoom --version v0.1.0 --dir /usr/local/bin`
+- **Install from a checkout + copy plugins:** `./install.sh --with-plugins ~/.config/contextloom-plugins`
+- **Pin a release tag or custom directory:** `./install.sh --version v0.1.0 --dir /usr/local/bin`
 - **Idempotent CI/setup check (`--ensure`):** `./install.sh --ensure` exits `0` immediately without network calls if `contextloom` is already installed.
 - **`cargo-binstall`:** `cargo binstall contextloom` fetches the same release archive cleanly.
 

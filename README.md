@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="ContextLoom logo" width="116" height="116" />
+</p>
+
 # ContextLoom
 
 Shared memory for AI coding agents that marks conclusions stale when underlying database rows or files change, paired with a hybrid vectorized codebase component map in a single binary.
@@ -41,13 +45,13 @@ ContextLoom separates `recall` from `gate` so agents see ground truth without ge
 Install the prebuilt single native binary (`darwin/arm64`, `darwin/x86_64`, `linux/x86_64`, `linux/arm64` — zero Rust, Clang, or CMake required; `SHA-256` checksum verified):
 
 ```sh
-curl -fsSL https://github.com/<org>/ContextLoom/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/danielckv/ContextLoom/releases/latest/download/install.sh | sh
 ```
 
 Or install from a local checkout, pin a release, or pull bundled agent plugins at the same time:
 
 ```sh
-./install.sh --repo <org>/ContextLoom --with-plugins ~/.config/contextloom-plugins
+./install.sh --with-plugins ~/.config/contextloom-plugins
 ```
 
 If you use [`cargo-binstall`](https://github.com/cargo-bins/cargo-binstall):
@@ -249,7 +253,7 @@ Usage: contextloom <mcp|hook|map|index|why|watch|demo|doctor|broker|--version|--
 - [ADR-0002: Prebuilt Binary Distribution and Release Pipeline](docs/adrs/0002-prebuilt-binary-distribution-and-installer.md)
 - [SDD: Embedded DuckDB Storage, Unix-Socket Broker, Gate, Mapper, MCP, and Hooks](docs/sdd/sdd-storage-and-broker.md)
 - [Spec: Source Lineage, Broker Wire Protocol, Component Map, MCP, and Hooks](docs/specs/spec-lineage-and-component-map.md)
-- [Verified Environment, APIs, and Tooling](docs/VERIFIED.md) (`51/51` release tests across `7` suites, `37` hook fixtures, `0` non-system `.dylib` dependencies)
+- [Verified Environment, APIs, and Tooling](docs/VERIFIED.md) (`52/52` release tests across `7` suites, `37` hook fixtures, `0` non-system `.dylib` dependencies)
 
 ## License
 

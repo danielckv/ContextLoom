@@ -15,7 +15,7 @@ The installer downloads the matching `.tar.gz` archive and `SHA256SUMS`, verifie
 Common flags and alternative prebuilt options:
 
 - **Install from a checkout + copy plugins:** `./install.sh --with-plugins ~/.config/contextloom-plugins`
-- **Pin a release tag or custom directory:** `./install.sh --version v0.1.0 --dir /usr/local/bin`
+- **Pin a release tag or custom directory:** `./install.sh --version v0.1.1 --dir /usr/local/bin`
 - **Idempotent CI/setup check (`--ensure`):** `./install.sh --ensure` exits `0` immediately without network calls if `contextloom` is already installed.
 - **`cargo-binstall`:** `cargo binstall contextloom` fetches the same release archive cleanly.
 
@@ -29,7 +29,7 @@ contextloom --help
 Observed output:
 
 ```text
-contextloom 0.1.0
+contextloom 0.1.1
 Usage: contextloom <mcp|hook|map|index|why|watch|demo|doctor|broker|--version|--help> [args...]
 ```
 

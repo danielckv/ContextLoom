@@ -1,6 +1,6 @@
 [package]
 name = "contextloom"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Shared memory for AI agents that marks conclusions stale when underlying rows or files change"
 license = "MIT"

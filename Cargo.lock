@@ -390,7 +390,7 @@ dependencies = [
 
 [[package]]
 name = "contextloom"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "duckdb",
  "getrandom 0.4.4",

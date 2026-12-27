@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" role="img" aria-label="ContextLoom logo">
+  <defs>
+    <linearGradient id="bgGrad" x1="16" y1="12" x2="240" y2="244" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1120" />
+      <stop offset="100%" stop-color="#131F3A" />
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="8" y1="8" x2="248" y2="248" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#818CF8" />
+    </linearGradient>
+    <radialGradient id="glowGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="warpGrad" x1="128" y1="48" x2="128" y2="208" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#0EA5E9" />
+    </linearGradient>
+    <linearGradient id="weftGrad" x1="48" y1="128" x2="208" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A5B4FC" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+    <linearGradient id="gateGrad" x1="160" y1="64" x2="192" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24" />
+      <stop offset="100%" stop-color="#FB7185" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded squircle badge -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#bgGrad)" stroke="url(#borderGrad)" stroke-opacity="0.5" stroke-width="2" />
+  <circle cx="128" cy="128" r="82" fill="url(#glowGrad)" />
+
+  <!-- Vertical warp threads (true over/under gaps at weft crossings) -->
+  <g stroke="url(#warpGrad)" stroke-width="12" stroke-linecap="round">
+    <path d="M 80 50 V 64 M 80 96 V 160 M 80 192 V 206" />
+    <path d="M 128 50 V 112 M 128 144 V 206" />
+    <path d="M 176 50 V 64 M 176 96 V 160 M 176 192 V 206" />
+  </g>
+
+  <!-- Horizontal weft threads (alternating over/under warp crossings) -->
+  <g stroke="url(#weftGrad)" stroke-width="12" stroke-linecap="round">
+    <path d="M 50 80 H 112 M 144 80 H 206" />
+    <path d="M 50 128 H 64 M 96 128 H 160 M 192 128 H 206" />
+    <path d="M 50 176 H 112 M 144 176 H 206" />
+  </g>
+
+  <!-- Verified fresh source-lineage anchor nodes -->
+  <g>
+    <circle cx="80" cy="80" r="14" fill="#0B1120" />
+    <circle cx="80" cy="80" r="9.5" fill="#34D399" />
+    <circle cx="80" cy="80" r="3.5" fill="#ECFDF5" />
+
+    <circle cx="128" cy="128" r="15" fill="#0B1120" />
+    <circle cx="128" cy="128" r="10.5" fill="#34D399" />
+    <circle cx="128" cy="128" r="4" fill="#ECFDF5" />
+
+    <circle cx="80" cy="176" r="14" fill="#0B1120" />
+    <circle cx="80" cy="176" r="9.5" fill="#34D399" />
+    <circle cx="80" cy="176" r="3.5" fill="#ECFDF5" />
+
+    <circle cx="176" cy="176" r="14" fill="#0B1120" />
+    <circle cx="176" cy="176" r="9.5" fill="#34D399" />
+    <circle cx="176" cy="176" r="3.5" fill="#ECFDF5" />
+  </g>
+
+  <!-- Staleness gate diamond node -->
+  <g transform="translate(176 80)">
+    <rect x="-12" y="-12" width="24" height="24" rx="5" transform="rotate(45)" fill="#0B1120" />
+    <rect x="-8.5" y="-8.5" width="17" height="17" rx="3.5" transform="rotate(45)" fill="url(#gateGrad)" />
+    <circle cx="0" cy="0" r="3" fill="#FFFBEB" />
+  </g>
+</svg>

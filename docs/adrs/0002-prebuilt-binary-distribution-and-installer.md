@@ -29,7 +29,7 @@ touched_paths:
   - **Zero runtime shared-library dependencies:** `otool -L` / `ldd` on shipped binaries MUST require zero non-system libraries (`libduckdb`, `libpq`, `libonnxruntime`, OpenSSL).
   - **Deterministic integrity check:** Installation MUST verify cryptographic `SHA-256` digests from `SHA256SUMS` before unpacking or writing the target binary, failing closed on missing or mismatched digests.
   - **Rate-limit-free `latest` downloads:** GitHub's anonymous `api.github.com` endpoint enforces a `60 req/hr/IP` cap, causing automated installer failures in CI and shared nat networks.
-  - **Zero personal metadata in tracked sources:** Tracked repository files MUST remain free of maintainer usernames while release artifacts stamped by CI resolve the publishing repository automatically.
+  - **Canonical repository default:** `install.sh` defaults to `DEFAULT_REPO="danielckv/ContextLoom"` (matching `https://github.com/danielckv/ContextLoom`) and accepts `--repo` (`OWNER/REPO` or full GitHub URL), `CONTEXTLOOM_REPO`, `--base-url`, or stamped fork values.
 
 ## 2. Considered Options
 
@@ -46,7 +46,7 @@ touched_paths:
    - Builds stripped native binaries across `aarch64-apple-darwin` (`macos-latest`), `x86_64-apple-darwin` (`macos-latest`), `x86_64-unknown-linux-gnu` (`ubuntu-24.04`), and `aarch64-unknown-linux-gnu` (`ubuntu-24.04-arm`), runs `--version` + `demo` smoke checks on native runners, and publishes merged assets to the GitHub Release.
 2. **Dual-named deterministic packaging ([scripts/package-release.sh](../../scripts/package-release.sh)):**
    - Packages `contextloom`, `LICENSE`, `README.md`, and `plugins/` (`claude`, `agy`, `omp`) into both `contextloom-v<version>-<target>.tar.gz` (pinned releases and `cargo-binstall`) and `contextloom-<target>.tar.gz` (stable filename for `/releases/latest/download/...` redirects without hitting `api.github.com`).
-   - Emits normalized `SHA256SUMS` entries and stamps `DEFAULT_REPO` on the published `install.sh` release asset while leaving `DEFAULT_REPO=""` in tracked git files.
+   - Emits normalized `SHA256SUMS` entries and stamps `DEFAULT_REPO` on the published `install.sh` release asset (`danielckv/ContextLoom` by default, overridable via `--repo` or `CONTEXTLOOM_REPO`).
 3. **Zero-dependency POSIX installer ([install.sh](../../install.sh)):**
    - Supports `--dir`, `--version`, `--repo`, `--base-url` (`https://`, `http://`, `file://`), `--target`, `--with-plugins`, and `--ensure` (exits `0` without network access when `contextloom` is already installed).
    - Verifies `SHA256SUMS` before unpacking into `.contextloom.tmp.$$` and atomically moving to `<dir>/contextloom`.

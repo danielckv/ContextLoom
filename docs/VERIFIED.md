@@ -63,7 +63,7 @@ Measured on `darwin/arm64` (`clang 21.0.0`, DuckDB `v2.0.1`) prior to locking th
 
 All core modules ([src/types.rs](../src/types.rs), [src/config.rs](../src/config.rs), [src/store.rs](../src/store.rs), [src/broker.rs](../src/broker.rs), [src/sources.rs](../src/sources.rs), [src/gate.rs](../src/gate.rs), [src/mapper.rs](../src/mapper.rs), [src/mcp.rs](../src/mcp.rs), [src/hooks.rs](../src/hooks.rs), [src/main.rs](../src/main.rs)), release packaging ([install.sh](../install.sh), [scripts/package-release.sh](../scripts/package-release.sh), [release.yml](../.github/workflows/release.yml)), and plugin packages (`plugins/claude/`, `plugins/agy/`, `plugins/omp/`) are implemented and verified.
 
-### Release Test Suites (`cargo test --offline --release` — 51 passed, 0 failed)
+### Release Test Suites (`cargo test --offline --release` — 52 passed, 0 failed)
 
 | Test Suite | Passed | Failed | Duration | Coverage Highlights |
 | :--- | :--- | :--- | :--- | :--- |
@@ -73,13 +73,14 @@ All core modules ([src/types.rs](../src/types.rs), [src/config.rs](../src/config
 | [tests/mapper_test.rs](../tests/mapper_test.rs) | `8` | `0` | `0.98 s` | Multi-language extraction (Rust, Python, TS/JS, SQL, Go, TOML, Markdown), `builtin-hash-v1` + `array_cosine_similarity`, incremental `SHA-256` refresh, exclusions, claim badges, `NaN` prevention, HTTP `/v1/embeddings` fallback, `cli_{index,map}` |
 | [tests/hooks_contract_test.rs](../tests/hooks_contract_test.rs) | `5` | `0` | `0.11 s` | All 37 JSON hook fixtures (missing-config fast-path + guarded contract), ContextLoom own-tool exemption, malformed JSON, `on_unknown`, `:line`/`:raw` selector stripping |
 | [tests/mcp_security_test.rs](../tests/mcp_security_test.rs) | `4` | `0` | `0.26 s` | `rmcp 3.17.0` strict JSON-RPC stdio 8-tool execution, prompt-injection & control-char isolation, session `cwd` path resolution/escape rejection, end-to-end unmocked `hook` + `broker` + `mcp` |
-| [tests/install_release_test.rs](../tests/install_release_test.rs) | `3` | `0` | `2.23 s` | Packaging via `scripts/package-release.sh`, cold HTTP install via `install.sh` + `contextloom demo`, tampered `SHA256SUMS` rejection, offline `--ensure` idempotency |
+| [tests/install_release_test.rs](../tests/install_release_test.rs) | `4` | `0` | `2.18 s` | Packaging via `scripts/package-release.sh`, cold HTTP install via `install.sh` + `contextloom demo`, tampered `SHA256SUMS` rejection, offline `--ensure`, `DEFAULT_REPO=danielckv/ContextLoom` + full URL normalization |
 
 ### Plugin Validation Outputs
 
 - **Claude Code (`plugins/claude`):** `claude plugin validate --strict ./plugins/claude` -> exit `0` (`Validation passed`; `hooks (3)`, `mcpServers (1)`, `skills (1)`).
-- **Antigravity CLI (`plugins/agy`):** `PATH="<repo>/target/release:$PATH" agy plugin validate --strict ./plugins/agy` -> exit `0` (`Validation passed`; `skills 1 · hooks 1 · mcpServers 1`).
+- **Antigravity CLI (`plugins/agy`):** `PATH="<repo>/target/release:$PATH" agy plugin validate --strict ./plugins/agy` -> exit `0` (`Validation passed`, `0` warnings with `assets/logo.svg`; `skills 1 · hooks 1 · mcpServers 1`).
 - **oh-my-pi (`plugins/omp`):** `node --experimental-strip-types -e 'import("./plugins/omp/src/index.ts")...'` -> exit `0` (`omp extension export ok`).
+- **Live prebuilt GitHub installer (`install.sh`):** Verified live download from `https://github.com/danielckv/ContextLoom/releases/latest/download` with `SHA256SUMS` verification (`Installed contextloom 0.1.0 ... (SHA-256 verified)`) followed by cold `contextloom demo` -> exit `0`.
 
 ## 6. Agent Hook Captures and Recorded Mismatches (37 Verified Fixtures)
 

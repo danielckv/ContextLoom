@@ -279,3 +279,68 @@ fn test_install_sh_ensure_is_idempotent_when_already_installed() {
         String::from_utf8_lossy(&ensure_out.stderr)
     );
 }
+
+#[test]
+fn test_install_sh_default_repo_and_full_github_url_resolution() {
+    let tmp = TempDir::new().unwrap();
+    let install_script = repo_root().join("install.sh");
+
+    let default_out = Command::new(&install_script)
+        .arg("--dry-run")
+        .current_dir(tmp.path())
+        .env("HOME", tmp.path())
+        .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+        .output()
+        .expect("run install.sh --dry-run outside git checkout");
+    assert!(
+        default_out.status.success(),
+        "default --dry-run failed: {}",
+        String::from_utf8_lossy(&default_out.stderr)
+    );
+    let default_stdout = String::from_utf8_lossy(&default_out.stdout);
+    assert!(
+        default_stdout.contains("repo=danielckv/ContextLoom\n"),
+        "stdout={default_stdout}"
+    );
+    assert!(
+        default_stdout.contains(
+            "archive_url=https://github.com/danielckv/ContextLoom/releases/latest/download/contextloom-"
+        ),
+        "stdout={default_stdout}"
+    );
+    assert!(
+        default_stdout
+            .contains("sums_url=https://github.com/danielckv/ContextLoom/releases/latest/download/SHA256SUMS"),
+        "stdout={default_stdout}"
+    );
+
+    let full_url_out = Command::new(&install_script)
+        .args([
+            "--dry-run",
+            "--repo",
+            "https://github.com/danielckv/ContextLoom/",
+            "--version",
+            "v0.1.0",
+        ])
+        .current_dir(tmp.path())
+        .env("HOME", tmp.path())
+        .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+        .output()
+        .expect("run install.sh --dry-run with full github url");
+    assert!(
+        full_url_out.status.success(),
+        "full-url --dry-run failed: {}",
+        String::from_utf8_lossy(&full_url_out.stderr)
+    );
+    let full_url_stdout = String::from_utf8_lossy(&full_url_out.stdout);
+    assert!(
+        full_url_stdout.contains("repo=danielckv/ContextLoom\n"),
+        "stdout={full_url_stdout}"
+    );
+    assert!(
+        full_url_stdout.contains(
+            "archive_url=https://github.com/danielckv/ContextLoom/releases/download/v0.1.0/contextloom-v0.1.0-"
+        ),
+        "stdout={full_url_stdout}"
+    );
+}
